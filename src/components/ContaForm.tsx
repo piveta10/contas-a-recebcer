@@ -31,6 +31,7 @@ export function ContaForm({
   const [listaCli, setListaCli] = useState(clientes);
   const [cliente, setCliente] = useState<Cliente | null>(inicial?.cliente ?? null);
   const [busca, setBusca] = useState("");
+  const [listaCliAberta, setListaCliAberta] = useState(false);
   const [erroCli, setErroCli] = useState("");
   const [criando, iniciar] = useTransition();
   const [venc, setVenc] = useState(inicial?.vencimento ?? somarDias(hoje, 30));
@@ -45,8 +46,8 @@ export function ContaForm({
 
   const sugestoes = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    if (!t) return [];
-    return listaCli.filter((c) => c.nome.toLowerCase().includes(t)).slice(0, 6);
+    if (!t) return listaCli; // campo vazio: mostra todos os cadastrados
+    return listaCli.filter((c) => c.nome.toLowerCase().includes(t));
   }, [busca, listaCli]);
   const existeExato = listaCli.some((c) => c.nome.toLowerCase() === busca.trim().toLowerCase());
 
@@ -128,14 +129,15 @@ export function ContaForm({
                 className="input"
                 placeholder="Digite o nome para buscar"
                 value={busca}
-                onChange={(e) => setBusca(e.target.value)}
+                onChange={(e) => { setBusca(e.target.value); setListaCliAberta(true); }}
+                onFocus={() => setListaCliAberta(true)}
+                onBlur={() => setTimeout(() => setListaCliAberta(false), 200)}
                 autoComplete="off"
-                autoFocus={!inicial}
               />
-              {(sugestoes.length > 0 || (busca.trim().length >= 2 && !existeExato)) && (
+              {listaCliAberta && (sugestoes.length > 0 || (busca.trim().length >= 2 && !existeExato)) && (
                 <div className="sugestoes">
                   {sugestoes.map((c) => (
-                    <button type="button" key={c.id} onClick={() => { setCliente(c); setBusca(""); }}>
+                    <button type="button" key={c.id} onClick={() => { setCliente(c); setBusca(""); setListaCliAberta(false); }}>
                       {c.nome}
                     </button>
                   ))}
