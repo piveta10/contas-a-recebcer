@@ -16,7 +16,7 @@
   --verde-claro: #ecfdf3;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--fundo); color: var(--texto); }
+html, body { margin: 0; background: var(--fundo); color: var(--texto); overflow-x: hidden; }
 body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; -webkit-tap-highlight-color: transparent; }
 a { color: var(--azul); }
 button, input, select { font: inherit; color: inherit; }
@@ -79,6 +79,9 @@ button, input, select { font: inherit; color: inherit; }
 .input { height: 48px; border: 1px solid var(--borda-forte); border-radius: 10px; padding: 0 12px; background: #fff; width: 100%; min-width: 0; }
 .input:focus { outline: 2px solid var(--azul); outline-offset: -1px; }
 .input.peq { height: 42px; }
+/* iPhone: campo de data não respeita a largura e "vaza" a tela */
+input[type="date"].input { -webkit-appearance: none; appearance: none; display: flex; align-items: center; min-width: 0; max-width: 100%; }
+.campo, .conteudo > * { min-width: 0; }
 .linha { display: flex; gap: 8px; }
 .linha > * { flex: 1; min-width: 0; }
 
@@ -88,8 +91,22 @@ button, input, select { font: inherit; color: inherit; }
 .sugestoes button:hover { background: var(--azul-claro); }
 
 .item-bloco { border: 1px solid var(--borda); background: #fff; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-.item-linha1 { display: grid; grid-template-columns: 130px minmax(0, 1fr) 36px; gap: 6px; align-items: center; }
-.item-linha2 { display: grid; grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: end; }
+.item-linha1 { display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 6px; align-items: center; }
+.item-linha2 { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.escolher-tinta { min-height: 48px; width: 100%; border: 1px solid var(--borda-forte); border-radius: 10px; background: #fff; padding: 6px 12px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font-size: 14px; }
+.escolher-tinta.escolhida { border-color: var(--azul); background: var(--azul-claro); }
+.escolher-tinta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stepper { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; height: 46px; border: 1px solid var(--borda-forte); border-radius: 10px; overflow: hidden; background: #fff; }
+.stepper button { border: 0; background: #f4f4f5; font-size: 22px; font-weight: 600; cursor: pointer; color: var(--texto); }
+.stepper button:disabled { color: #a1a1aa; cursor: default; }
+.stepper input { border: 0; text-align: center; min-width: 0; font-weight: 600; font-size: 16px; }
+.folha-fundo { position: fixed; inset: 0; background: rgba(24, 24, 27, .45); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.folha { background: #fff; width: 100%; max-width: 560px; max-height: 80dvh; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.folha-topo { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--borda); }
+.folha-lista { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.folha-lista button { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; border-bottom: 1px solid #f4f4f5; background: #fff; text-align: left; cursor: pointer; font-size: 14px; }
+.folha-lista button:hover { background: var(--azul-claro); }
+.folha-lista .preco { color: var(--suave); white-space: nowrap; }
 .item-linha2 label { font-size: 11px; color: var(--suave); display: block; margin-bottom: 3px; }
 .item-linha2 .subtotal { height: 46px; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; font-weight: 700; }
 .nome-tinta { font-size: 13px; padding: 0 8px; height: 46px; display: flex; align-items: center; background: #fafafa; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
