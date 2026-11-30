@@ -1,0 +1,74 @@
+import { pgTable, serial, text, integer, boolean, timestamp, date, jsonb } from "drizzle-orm/pg-core";
+
+// Espelha db/schema.sql (a estrutura real é criada por esse arquivo no Neon)
+
+export const usuarios = pgTable("usuarios", {
+  id: serial("id").primaryKey(),
+  nome: text("nome").notNull(),
+  login: text("login").notNull().unique(),
+  senhaHash: text("senha_hash").notNull(),
+  papel: text("papel").$type<"admin" | "operador">().notNull(),
+  ativo: boolean("ativo").notNull().default(true),
+  trocarSenha: boolean("trocar_senha").notNull().default(false),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const clientes = pgTable("clientes", {
+  id: serial("id").primaryKey(),
+  nome: text("nome").notNull(),
+  ativo: boolean("ativo").notNull().default(true),
+  criadoPor: integer("criado_por"),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const tintas = pgTable("tintas", {
+  id: serial("id").primaryKey(),
+  codigo: text("codigo").notNull().unique(),
+  nome: text("nome").notNull(),
+  valorCentavos: integer("valor_centavos").notNull(),
+  ativa: boolean("ativa").notNull().default(true),
+});
+
+export type StatusConta = "aberta" | "paga" | "cancelada";
+
+export const contas = pgTable("contas", {
+  id: serial("id").primaryKey(),
+  clienteId: integer("cliente_id").notNull(),
+  vencimento: date("vencimento", { mode: "string" }).notNull(),
+  totalCentavos: integer("total_centavos").notNull(),
+  status: text("status").$type<StatusConta>().notNull().default("aberta"),
+  criadoPor: integer("criado_por").notNull(),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  fechadoPor: integer("fechado_por"),
+  fechadoEm: timestamp("fechado_em", { withTimezone: true }),
+});
+
+export const contaItens = pgTable("conta_itens", {
+  id: serial("id").primaryKey(),
+  contaId: integer("conta_id").notNull(),
+  tintaId: integer("tinta_id"),
+  codigo: text("codigo").notNull(),
+  nome: text("nome").notNull(),
+  valorCentavos: integer("valor_centavos").notNull(),
+});
+
+export type TipoSolicitacao = "baixa" | "exclusao" | "edicao";
+
+export type DadosEdicao = {
+  clienteId: number;
+  vencimento: string;
+  itens: { tintaId: number | null; codigo: string; nome: string; valorCentavos: number }[];
+};
+
+export const solicitacoes = pgTable("solicitacoes", {
+  id: serial("id").primaryKey(),
+  contaId: integer("conta_id").notNull(),
+  tipo: text("tipo").$type<TipoSolicitacao>().notNull(),
+  dados: jsonb("dados").$type<DadosEdicao | null>(),
+  motivo: text("motivo"),
+  status: text("status").$type<"pendente" | "aprovada" | "recusada">().notNull().default("pendente"),
+  solicitadoPor: integer("solicitado_por").notNull(),
+  solicitadoEm: timestamp("solicitado_em", { withTimezone: true }).notNull().defaultNow(),
+  decididoPor: integer("decidido_por"),
+  decididoEm: timestamp("decidido_em", { withTimezone: true }),
+});

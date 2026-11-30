@@ -1,0 +1,78 @@
+-- =============================================================
+-- Fiado Tintas - estrutura do banco (Neon / Postgres)
+-- Cole TUDO no "SQL Editor" do Neon e clique em "Run". Rode uma vez só.
+-- =============================================================
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id            SERIAL PRIMARY KEY,
+  nome          TEXT NOT NULL,
+  login         TEXT NOT NULL UNIQUE,
+  senha_hash    TEXT NOT NULL,
+  papel         TEXT NOT NULL CHECK (papel IN ('admin','operador')),
+  ativo         BOOLEAN NOT NULL DEFAULT TRUE,
+  trocar_senha  BOOLEAN NOT NULL DEFAULT FALSE,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS clientes (
+  id         SERIAL PRIMARY KEY,
+  nome       TEXT NOT NULL,
+  ativo      BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_por INTEGER REFERENCES usuarios(id),
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS clientes_nome_unico ON clientes (LOWER(nome));
+
+CREATE TABLE IF NOT EXISTS tintas (
+  id             SERIAL PRIMARY KEY,
+  codigo         TEXT NOT NULL UNIQUE,
+  nome           TEXT NOT NULL,
+  valor_centavos INTEGER NOT NULL CHECK (valor_centavos >= 0),
+  ativa          BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS contas (
+  id             SERIAL PRIMARY KEY,
+  cliente_id     INTEGER NOT NULL REFERENCES clientes(id),
+  vencimento     DATE NOT NULL,
+  total_centavos INTEGER NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'aberta' CHECK (status IN ('aberta','paga','cancelada')),
+  criado_por     INTEGER NOT NULL REFERENCES usuarios(id),
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  fechado_por    INTEGER REFERENCES usuarios(id),
+  fechado_em     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS contas_status_venc ON contas (status, vencimento);
+
+-- Cada item guarda uma COPIA do codigo/nome/valor no dia da venda
+CREATE TABLE IF NOT EXISTS conta_itens (
+  id             SERIAL PRIMARY KEY,
+  conta_id       INTEGER NOT NULL REFERENCES contas(id) ON DELETE CASCADE,
+  tinta_id       INTEGER REFERENCES tintas(id),
+  codigo         TEXT NOT NULL,
+  nome           TEXT NOT NULL,
+  valor_centavos INTEGER NOT NULL
+);
+
+-- Pedidos do operador que o admin aprova ou recusa
+CREATE TABLE IF NOT EXISTS solicitacoes (
+  id             SERIAL PRIMARY KEY,
+  conta_id       INTEGER NOT NULL REFERENCES contas(id) ON DELETE CASCADE,
+  tipo           TEXT NOT NULL CHECK (tipo IN ('baixa','exclusao','edicao')),
+  dados          JSONB,
+  motivo         TEXT,
+  status         TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aprovada','recusada')),
+  solicitado_por INTEGER NOT NULL REFERENCES usuarios(id),
+  solicitado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  decidido_por   INTEGER REFERENCES usuarios(id),
+  decidido_em    TIMESTAMPTZ
+);
+-- Uma conta so pode ter UM pedido pendente por vez
+CREATE UNIQUE INDEX IF NOT EXISTS solicitacao_pendente_unica
+  ON solicitacoes (conta_id) WHERE status = 'pendente';
+
+-- Usuario inicial: login "admin", senha "admin".
+-- No primeiro acesso o app obriga a trocar a senha.
+INSERT INTO usuarios (nome, login, senha_hash, papel, trocar_senha)
+VALUES ('Administrador', 'admin', '$2b$10$8OfdTkz6T6zOeKuObFqRS.VPn5Ie5NxCwlL1hE21FCuaGAMFAB66S', 'admin', TRUE)
+ON CONFLICT (login) DO NOTHING;
