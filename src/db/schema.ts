@@ -49,6 +49,8 @@ export const contaItens = pgTable("conta_itens", {
   tintaId: integer("tinta_id"),
   codigo: text("codigo").notNull(),
   nome: text("nome").notNull(),
+  quantidade: integer("quantidade").notNull().default(1),
+  /** valor UNITÁRIO */
   valorCentavos: integer("valor_centavos").notNull(),
 });
 
@@ -57,7 +59,8 @@ export type TipoSolicitacao = "baixa" | "exclusao" | "edicao";
 export type DadosEdicao = {
   clienteId: number;
   vencimento: string;
-  itens: { tintaId: number | null; codigo: string; nome: string; valorCentavos: number }[];
+  // quantidade opcional: pedidos antigos (antes da quantidade) valem 1
+  itens: { tintaId: number | null; codigo: string; nome: string; quantidade?: number; valorCentavos: number }[];
 };
 
 export const solicitacoes = pgTable("solicitacoes", {

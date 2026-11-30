@@ -55,8 +55,13 @@ export function situacao(vencimento: string, hojeIso = hoje()) {
   return { grupo: "proxima" as const, texto: `em ${dias} dia${dias === 1 ? "" : "s"}` };
 }
 
-/** "3310 · Esmalte Preto" para 1 item, ou "3 itens" */
-export function resumoItens(c: { itens: { codigo: string; nome: string }[] }) {
-  if (c.itens.length === 1) return `${c.itens[0].codigo} · ${c.itens[0].nome}`;
+type ItemTxt = { codigo: string; nome: string; quantidade?: number };
+
+/** "2× 3310 · Esmalte Preto" (ou sem "1×") */
+export const itemTexto = (i: ItemTxt) => `${(i.quantidade ?? 1) > 1 ? `${i.quantidade}× ` : ""}${i.codigo} · ${i.nome}`;
+
+/** Texto do item para 1 item, ou "3 itens" */
+export function resumoItens(c: { itens: ItemTxt[] }) {
+  if (c.itens.length === 1) return itemTexto(c.itens[0]);
   return `${c.itens.length} itens`;
 }

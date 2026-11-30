@@ -27,7 +27,7 @@ export default async function EditarConta({ params }: { params: Promise<{ id: st
           contaId: c.id,
           cliente: { id: c.clienteId, nome: c.clienteNome },
           vencimento: c.vencimento,
-          itens: c.itens.map((i) => ({ codigo: i.codigo, valorCentavos: i.valorCentavos })),
+          itens: c.itens.map((i) => ({ codigo: i.codigo, quantidade: i.quantidade, valorCentavos: i.valorCentavos })),
         }}
       />
     </main>

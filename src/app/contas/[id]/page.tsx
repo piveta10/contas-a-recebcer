@@ -57,9 +57,12 @@ export default async function DetalheConta({ params }: { params: Promise<{ id: s
             <tbody>
               {c.itens.map((i) => (
                 <tr key={i.id}>
-                  <td className="dica" style={{ width: 56 }}>{i.codigo}</td>
-                  <td>{i.nome}</td>
-                  <td className="num">{reais(i.valorCentavos)}</td>
+                  <td className="dica" style={{ width: 72 }}>{i.codigo}</td>
+                  <td>
+                    {i.nome}
+                    <div className="dica">{i.quantidade} × {reais(i.valorCentavos)}</div>
+                  </td>
+                  <td className="num">{reais(i.quantidade * i.valorCentavos)}</td>
                 </tr>
               ))}
             </tbody>

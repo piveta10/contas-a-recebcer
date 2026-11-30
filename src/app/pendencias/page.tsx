@@ -21,7 +21,9 @@ export default async function Pendencias() {
         {lista.length === 0 && <div className="vazio">Nenhum pedido aguardando.</div>}
         {lista.map((p) => {
           const d = p.s.dados;
-          const novoTotal = d ? d.itens.reduce((s, i) => s + i.valorCentavos, 0) : 0;
+          const novoTotal = d ? d.itens.reduce((s, i) => s + (i.quantidade ?? 1) * i.valorCentavos, 0) : 0;
+          const txt = (i: { codigo: string; quantidade?: number; valorCentavos: number }) =>
+            `${i.quantidade ?? 1}× ${i.codigo} ${reais(i.valorCentavos)}`;
           return (
             <div key={p.s.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -37,8 +39,8 @@ export default async function Pendencias() {
                   {d.clienteId !== p.clienteId && <div>Cliente: <s className="dica">{p.clienteNome}</s> → <b>{p.novoClienteNome}</b></div>}
                   {d.vencimento !== p.vencimento && <div>Vencimento: <s className="dica">{dataBR(p.vencimento)}</s> → <b>{dataBR(d.vencimento)}</b></div>}
                   {novoTotal !== p.totalCentavos && <div>Total: <s className="dica">{reais(p.totalCentavos)}</s> → <b>{reais(novoTotal)}</b></div>}
-                  <div className="dica">Antes: {p.itensAtuais.map((i) => `${i.codigo} ${reais(i.valorCentavos)}`).join(", ")}</div>
-                  <div>Depois: {d.itens.map((i) => `${i.codigo} ${reais(i.valorCentavos)}`).join(", ")}</div>
+                  <div className="dica">Antes: {p.itensAtuais.map(txt).join(", ")}</div>
+                  <div>Depois: {d.itens.map(txt).join(", ")}</div>
                 </div>
               )}
               {p.s.motivo && <div className="dica">Motivo: “{p.s.motivo}”</div>}

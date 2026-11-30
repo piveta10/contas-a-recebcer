@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth";
 import { listarContas, type FiltroStatus } from "@/lib/consultas";
-import { dataBR, hoje, reais, resumoItens, situacao } from "@/lib/format";
+import { dataBR, hoje, itemTexto, reais, resumoItens, situacao } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { PdfBotoes } from "@/components/PdfBotoes";
 
@@ -111,7 +111,7 @@ export default async function Relatorio({
           total={reais(total)}
           linhas={lista.map((c) => ({
             cliente: c.clienteNome,
-            itens: c.itens.map((i) => `${i.codigo} ${i.nome}`).join("\n"),
+            itens: c.itens.map((i) => `${itemTexto(i)} (${reais(i.quantidade * i.valorCentavos)})`).join("\n"),
             vencimento: dataBR(c.vencimento),
             situacao: sitTxt(c),
             valor: reais(c.totalCentavos),

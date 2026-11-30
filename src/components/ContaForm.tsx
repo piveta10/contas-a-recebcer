@@ -8,10 +8,10 @@ import { IcX } from "./Icones";
 
 type Cliente = { id: number; nome: string };
 type Tinta = { id: number; codigo: string; nome: string; valorCentavos: number };
-type Item = { chave: number; codigo: string; valor: string };
+type Item = { chave: number; codigo: string; qtd: string; valor: string };
 
 let seq = 1;
-const novoItem = (codigo = "", valor = ""): Item => ({ chave: seq++, codigo, valor });
+const novoItem = (codigo = "", valor = "", qtd = "1"): Item => ({ chave: seq++, codigo, qtd, valor });
 
 export function ContaForm({
   clientes,
@@ -23,7 +23,7 @@ export function ContaForm({
   clientes: Cliente[];
   tintas: Tinta[];
   hoje: string;
-  inicial?: { contaId: number; cliente: Cliente; vencimento: string; itens: { codigo: string; valorCentavos: number }[] };
+  inicial?: { contaId: number; cliente: Cliente; vencimento: string; itens: { codigo: string; quantidade: number; valorCentavos: number }[] };
   /** true quando é operador editando: vira pedido para o admin */
   pedido?: boolean;
 }) {
@@ -35,7 +35,7 @@ export function ContaForm({
   const [criando, iniciar] = useTransition();
   const [venc, setVenc] = useState(inicial?.vencimento ?? somarDias(hoje, 30));
   const [itens, setItens] = useState<Item[]>(
-    inicial ? inicial.itens.map((i) => novoItem(i.codigo, centavosParaTexto(i.valorCentavos))) : [novoItem()],
+    inicial ? inicial.itens.map((i) => novoItem(i.codigo, centavosParaTexto(i.valorCentavos), String(i.quantidade))) : [novoItem()],
   );
 
   const porCodigo = useMemo(() => new Map(tintas.map((t) => [t.codigo.toLowerCase(), t])), [tintas]);
@@ -48,10 +48,17 @@ export function ContaForm({
   }, [busca, listaCli]);
   const existeExato = listaCli.some((c) => c.nome.toLowerCase() === busca.trim().toLowerCase());
 
-  const total = itens.reduce((s, i) => s + (paraCentavos(i.valor) ?? 0), 0);
+  const qtdNum = (q: string) => {
+    const n = Number(q);
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  };
+  const subtotal = (i: Item) => qtdNum(i.qtd) * (paraCentavos(i.valor) ?? 0);
+  const total = itens.reduce((s, i) => s + subtotal(i), 0);
   const itensJson = JSON.stringify(
-    itens.map((i) => ({ tintaId: acha(i.codigo)?.id ?? 0, valor: i.valor })).filter((i) => i.tintaId),
+    itens.map((i) => ({ tintaId: acha(i.codigo)?.id ?? 0, qtd: i.qtd, valor: i.valor })).filter((i) => i.tintaId),
   );
+  const mudar = (chave: number, campo: "qtd" | "valor", v: string) =>
+    setItens((l) => l.map((x) => (x.chave === chave ? { ...x, [campo]: v } : x)));
 
   function mudarCodigo(chave: number, codigo: string) {
     setItens((lista) =>
@@ -129,9 +136,6 @@ export function ContaForm({
         {/* Tintas */}
         <div className="campo">
           <span className="rotulo">Tintas</span>
-          <div className="item-form dica" style={{ fontSize: 11 }}>
-            <span>Código</span><span>Tinta</span><span>Valor (R$)</span><span />
-          </div>
           <datalist id="lista-tintas">
             {tintas.map((t) => (
               <option key={t.id} value={t.codigo}>{t.nome}</option>
@@ -139,42 +143,66 @@ export function ContaForm({
           </datalist>
           {itens.map((i, idx) => {
             const t = acha(i.codigo);
+            const n = idx + 1;
             return (
-              <div className="item-form" key={i.chave}>
-                <input
-                  className="input"
-                  style={{ height: 46, fontWeight: 600 }}
-                  aria-label={`Código da tinta ${idx + 1}`}
-                  list="lista-tintas"
-                  inputMode="text"
-                  value={i.codigo}
-                  onChange={(e) => mudarCodigo(i.chave, e.target.value)}
-                />
-                <div className={`nome-tinta${i.codigo && !t ? " erro-cod" : ""}`}>
-                  {t ? t.nome : i.codigo ? "Código não encontrado" : "—"}
+              <div className="item-bloco" key={i.chave}>
+                <div className="item-linha1">
+                  <input
+                    className="input"
+                    style={{ height: 46, fontWeight: 600 }}
+                    placeholder="Código"
+                    aria-label={`Código da tinta ${n}`}
+                    list="lista-tintas"
+                    value={i.codigo}
+                    onChange={(e) => mudarCodigo(i.chave, e.target.value)}
+                  />
+                  <div className={`nome-tinta${i.codigo && !t ? " erro-cod" : ""}`}>
+                    {t ? t.nome : i.codigo ? "Código não encontrado" : "Digite o código"}
+                  </div>
+                  <button
+                    type="button"
+                    className="icone-btn"
+                    style={{ width: 36, height: 36 }}
+                    aria-label={`Remover tinta ${n}`}
+                    onClick={() => setItens((l) => (l.length > 1 ? l.filter((x) => x.chave !== i.chave) : [novoItem()]))}
+                  >
+                    <IcX size={18} />
+                  </button>
                 </div>
-                <input
-                  className="input"
-                  style={{ height: 46, textAlign: "right" }}
-                  aria-label={`Valor da tinta ${idx + 1}`}
-                  inputMode="decimal"
-                  value={i.valor}
-                  disabled={!t}
-                  onChange={(e) => setItens((l) => l.map((x) => (x.chave === i.chave ? { ...x, valor: e.target.value } : x)))}
-                />
-                <button
-                  type="button"
-                  className="icone-btn"
-                  style={{ width: 36, height: 36 }}
-                  aria-label={`Remover tinta ${idx + 1}`}
-                  onClick={() => setItens((l) => (l.length > 1 ? l.filter((x) => x.chave !== i.chave) : [novoItem()]))}
-                >
-                  <IcX size={18} />
-                </button>
+                <div className="item-linha2">
+                  <div>
+                    <label htmlFor={`qtd-${i.chave}`}>Qtd</label>
+                    <input
+                      id={`qtd-${i.chave}`}
+                      className="input"
+                      style={{ height: 46, textAlign: "center" }}
+                      inputMode="numeric"
+                      value={i.qtd}
+                      disabled={!t}
+                      onChange={(e) => mudar(i.chave, "qtd", e.target.value.replace(/\D/g, ""))}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`val-${i.chave}`}>Valor unit. (R$)</label>
+                    <input
+                      id={`val-${i.chave}`}
+                      className="input"
+                      style={{ height: 46, textAlign: "right" }}
+                      inputMode="decimal"
+                      value={i.valor}
+                      disabled={!t}
+                      onChange={(e) => mudar(i.chave, "valor", e.target.value)}
+                    />
+                  </div>
+                  <div className="subtotal">
+                    <span className="dica" style={{ fontWeight: 400 }}>Subtotal</span>
+                    {reais(subtotal(i))}
+                  </div>
+                </div>
               </div>
             );
           })}
-          <p className="dica" style={{ margin: 0 }}>Digite o código: nome e valor aparecem sozinhos (o valor pode ser ajustado).</p>
+          <p className="dica" style={{ margin: 0 }}>Digite o código: nome e valor aparecem sozinhos (quantidade e valor podem ser ajustados).</p>
           <button type="button" className="btn tracejado" onClick={() => setItens((l) => [...l, novoItem()])}>
             + Adicionar outra tinta
           </button>

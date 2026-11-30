@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS conta_itens (
   tinta_id       INTEGER REFERENCES tintas(id),
   codigo         TEXT NOT NULL,
   nome           TEXT NOT NULL,
-  valor_centavos INTEGER NOT NULL
+  quantidade     INTEGER NOT NULL DEFAULT 1 CHECK (quantidade > 0),
+  valor_centavos INTEGER NOT NULL  -- valor UNITARIO
 );
 
 -- Pedidos do operador que o admin aprova ou recusa

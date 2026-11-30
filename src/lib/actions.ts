@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -38,7 +38,16 @@ function atualizarTelas() {
 export async function entrar(_: Estado, fd: FormData): Promise<Estado> {
   const login = txt(fd, "login").toLowerCase();
   const senha = String(fd.get("senha") ?? "");
-  const [u] = await db().select().from(usuarios).where(eq(usuarios.login, login)).limit(1);
+  let u: typeof usuarios.$inferSelect | undefined;
+  try {
+    [u] = await db().select().from(usuarios).where(eq(usuarios.login, login)).limit(1);
+  } catch (e) {
+    console.error("[login] falha no banco:", e);
+    const msg = String((e as { cause?: unknown })?.cause ?? e);
+    if (/does not exist/i.test(msg)) return { erro: "Tabelas não encontradas no banco. Rode o db/schema.sql no Neon." };
+    if (/DATABASE_URL/.test(msg)) return { erro: "DATABASE_URL não configurada na Vercel." };
+    return { erro: "Falha ao conectar no banco de dados. Verifique a DATABASE_URL na Vercel." };
+  }
   if (!u || !u.ativo || !(await bcrypt.compare(senha, u.senhaHash))) {
     return { erro: "Usuário ou senha inválidos." };
   }
@@ -75,7 +84,7 @@ async function lerConta(fd: FormData): Promise<ContaLida> {
   if (!clienteId) return { erro: "Escolha o cliente." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento)) return { erro: "Informe a data de vencimento." };
 
-  let brutos: { tintaId: number; valor: string }[];
+  let brutos: { tintaId: number; qtd: string; valor: string }[];
   try {
     brutos = JSON.parse(String(fd.get("itens") ?? "[]"));
   } catch {
@@ -98,22 +107,29 @@ async function lerConta(fd: FormData): Promise<ContaLida> {
     if (!t) return { erro: "Tinta não encontrada no cadastro." };
     const valor = paraCentavos(String(b.valor));
     if (valor === null || valor === 0) return { erro: `Valor inválido para ${t.codigo}.` };
-    itens.push({ tintaId: t.id, codigo: t.codigo, nome: t.nome, valorCentavos: valor });
+    const quantidade = Number(String(b.qtd ?? "1").trim());
+    if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 9999) {
+      return { erro: `Quantidade inválida para ${t.codigo}.` };
+    }
+    itens.push({ tintaId: t.id, codigo: t.codigo, nome: t.nome, quantidade, valorCentavos: valor });
   }
   return { clienteId, vencimento, itens };
 }
 
-const totalDe = (d: DadosEdicao) => d.itens.reduce((s, i) => s + i.valorCentavos, 0);
+const totalDe = (d: DadosEdicao) => d.itens.reduce((s, i) => s + (i.quantidade ?? 1) * i.valorCentavos, 0);
+const linhasItens = (d: DadosEdicao, contaId: number) =>
+  d.itens.map((i) => ({ ...i, quantidade: i.quantidade ?? 1, contaId }));
 
-type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
-
-async function aplicarEdicao(tx: Tx, contaId: number, d: DadosEdicao) {
-  await tx
-    .update(contas)
-    .set({ clienteId: d.clienteId, vencimento: d.vencimento, totalCentavos: totalDe(d) })
-    .where(eq(contas.id, contaId));
-  await tx.delete(contaItens).where(eq(contaItens.contaId, contaId));
-  await tx.insert(contaItens).values(d.itens.map((i) => ({ ...i, contaId })));
+/** Comandos que aplicam uma edição (rodados juntos num db().batch = transação). */
+function comandosEdicao(contaId: number, d: DadosEdicao) {
+  return [
+    db()
+      .update(contas)
+      .set({ clienteId: d.clienteId, vencimento: d.vencimento, totalCentavos: totalDe(d) })
+      .where(eq(contas.id, contaId)),
+    db().delete(contaItens).where(eq(contaItens.contaId, contaId)),
+    db().insert(contaItens).values(linhasItens(d, contaId)),
+  ] as const;
 }
 
 export async function salvarConta(_: Estado, fd: FormData): Promise<Estado> {
@@ -124,13 +140,13 @@ export async function salvarConta(_: Estado, fd: FormData): Promise<Estado> {
 
   // Nova conta: qualquer usuário lança direto
   if (!contaId) {
-    await db().transaction(async (tx) => {
-      const [c] = await tx
-        .insert(contas)
-        .values({ clienteId: d.clienteId, vencimento: d.vencimento, totalCentavos: totalDe(d), criadoPor: u.id })
-        .returning({ id: contas.id });
-      await tx.insert(contaItens).values(d.itens.map((i) => ({ ...i, contaId: c.id })));
-    });
+    // reserva o número da conta e grava conta + itens juntos (tudo ou nada)
+    const r = await db().execute<{ id: number }>(sql`select nextval('contas_id_seq')::int as id`);
+    const id = Number(r.rows[0].id);
+    await db().batch([
+      db().insert(contas).values({ id, clienteId: d.clienteId, vencimento: d.vencimento, totalCentavos: totalDe(d), criadoPor: u.id }),
+      db().insert(contaItens).values(linhasItens(d, id)),
+    ]);
     atualizarTelas();
     redirect("/");
   }
@@ -140,7 +156,7 @@ export async function salvarConta(_: Estado, fd: FormData): Promise<Estado> {
   if (!c || c.status !== "aberta") return { erro: "Só contas em aberto podem ser editadas." };
 
   if (u.papel === "admin") {
-    await db().transaction((tx) => aplicarEdicao(tx, contaId, d));
+    await db().batch(comandosEdicao(contaId, d));
   } else {
     try {
       await db().insert(solicitacoes).values({ contaId, tipo: "edicao", dados: d, solicitadoPor: u.id });
@@ -162,21 +178,22 @@ async function baixarOuExcluir(tipo: "baixa" | "exclusao", fd: FormData) {
   if (!c || c.status !== "aberta") redirect(`/contas/${contaId}`);
 
   if (u.papel === "admin") {
-    await db().transaction(async (tx) => {
-      await tx
+    const agora = new Date();
+    await db().batch([
+      db()
         .update(contas)
-        .set({ status: tipo === "baixa" ? "paga" : "cancelada", fechadoPor: u.id, fechadoEm: new Date() })
-        .where(and(eq(contas.id, contaId), eq(contas.status, "aberta")));
+        .set({ status: tipo === "baixa" ? "paga" : "cancelada", fechadoPor: u.id, fechadoEm: agora })
+        .where(and(eq(contas.id, contaId), eq(contas.status, "aberta"))),
       // pedido pendente desta conta fica resolvido junto
-      await tx
+      db()
         .update(solicitacoes)
-        .set({ status: "aprovada", decididoPor: u.id, decididoEm: new Date() })
-        .where(and(eq(solicitacoes.contaId, contaId), eq(solicitacoes.status, "pendente"), eq(solicitacoes.tipo, tipo)));
-      await tx
+        .set({ status: "aprovada", decididoPor: u.id, decididoEm: agora })
+        .where(and(eq(solicitacoes.contaId, contaId), eq(solicitacoes.status, "pendente"), eq(solicitacoes.tipo, tipo))),
+      db()
         .update(solicitacoes)
-        .set({ status: "recusada", decididoPor: u.id, decididoEm: new Date() })
-        .where(and(eq(solicitacoes.contaId, contaId), eq(solicitacoes.status, "pendente"), ne(solicitacoes.tipo, tipo)));
-    });
+        .set({ status: "recusada", decididoPor: u.id, decididoEm: agora })
+        .where(and(eq(solicitacoes.contaId, contaId), eq(solicitacoes.status, "pendente"), ne(solicitacoes.tipo, tipo))),
+    ]);
     atualizarTelas();
     redirect(tipo === "baixa" ? `/contas/${contaId}` : "/");
   }
@@ -219,33 +236,36 @@ export async function decidirPedido(fd: FormData) {
   const id = num(fd, "solicitacaoId");
   const aprovar = txt(fd, "decisao") === "aprovar";
 
-  await db().transaction(async (tx) => {
-    const [s] = await tx
-      .select()
-      .from(solicitacoes)
-      .where(and(eq(solicitacoes.id, id), eq(solicitacoes.status, "pendente")))
-      .for("update")
-      .limit(1);
-    if (!s) return;
-    const [c] = await tx.select().from(contas).where(eq(contas.id, s.contaId)).limit(1);
+  const [s] = await db()
+    .select()
+    .from(solicitacoes)
+    .where(and(eq(solicitacoes.id, id), eq(solicitacoes.status, "pendente")))
+    .limit(1);
+  if (s) {
+    const [c] = await db().select().from(contas).where(eq(contas.id, s.contaId)).limit(1);
     const podeAplicar = aprovar && c?.status === "aberta";
-
-    if (podeAplicar) {
-      const tipo: TipoSolicitacao = s.tipo;
-      if (tipo === "edicao" && s.dados) {
-        await aplicarEdicao(tx, s.contaId, s.dados);
-      } else if (tipo === "baixa" || tipo === "exclusao") {
-        await tx
-          .update(contas)
-          .set({ status: tipo === "baixa" ? "paga" : "cancelada", fechadoPor: u.id, fechadoEm: new Date() })
-          .where(eq(contas.id, s.contaId));
-      }
-    }
-    await tx
+    const agora = new Date();
+    const marcar = db()
       .update(solicitacoes)
-      .set({ status: podeAplicar ? "aprovada" : "recusada", decididoPor: u.id, decididoEm: new Date() })
-      .where(eq(solicitacoes.id, id));
-  });
+      .set({ status: podeAplicar ? "aprovada" : "recusada", decididoPor: u.id, decididoEm: agora })
+      .where(and(eq(solicitacoes.id, id), eq(solicitacoes.status, "pendente")));
+    const tipo: TipoSolicitacao = s.tipo;
+
+    // aplica a mudança e marca o pedido juntos (tudo ou nada)
+    if (podeAplicar && tipo === "edicao" && s.dados) {
+      await db().batch([marcar, ...comandosEdicao(s.contaId, s.dados)]);
+    } else if (podeAplicar && (tipo === "baixa" || tipo === "exclusao")) {
+      await db().batch([
+        marcar,
+        db()
+          .update(contas)
+          .set({ status: tipo === "baixa" ? "paga" : "cancelada", fechadoPor: u.id, fechadoEm: agora })
+          .where(and(eq(contas.id, s.contaId), eq(contas.status, "aberta"))),
+      ]);
+    } else {
+      await marcar;
+    }
+  }
   atualizarTelas();
   redirect("/pendencias");
 }
