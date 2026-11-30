@@ -20,6 +20,8 @@ html, body { margin: 0; background: var(--fundo); color: var(--texto); overflow-
 body { font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; -webkit-tap-highlight-color: transparent; }
 a { color: var(--azul); }
 button, input, select { font: inherit; color: inherit; }
+/* iPhone dá zoom na página ao tocar em campos com letra < 16px */
+input, select, textarea { font-size: 16px !important; }
 
 .tela { max-width: 560px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
 .conteudo { flex: 1; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
@@ -85,8 +87,8 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; display: 
 .linha { display: flex; gap: 8px; }
 .linha > * { flex: 1; min-width: 0; }
 
-.sugestoes { background: #fff; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
-.sugestoes button { display: block; width: 100%; text-align: left; padding: 12px 14px; border: 0; border-top: 1px solid #f4f4f5; background: #fff; cursor: pointer; }
+.sugestoes { background: #fff; border: 1px solid var(--borda); border-radius: 10px; overflow-y: auto; max-height: 260px; -webkit-overflow-scrolling: touch; }
+.sugestoes button { display: block; width: 100%; text-align: left; padding: 11px 14px; border: 0; border-top: 1px solid #f4f4f5; background: #fff; cursor: pointer; }
 .sugestoes button:first-child { border-top: 0; }
 .sugestoes button:hover { background: var(--azul-claro); }
 
@@ -101,10 +103,12 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; display: 
 .stepper button:disabled { color: #a1a1aa; cursor: default; }
 .stepper input { border: 0; text-align: center; min-width: 0; font-weight: 600; font-size: 16px; }
 .folha-fundo { position: fixed; inset: 0; background: rgba(24, 24, 27, .45); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
-.folha { background: #fff; width: 100%; max-width: 560px; max-height: 80dvh; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
-.folha-topo { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--borda); }
+.folha { background: #fff; width: 100%; max-width: 560px; max-height: 70dvh; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.folha-topo { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--borda); }
+.folha-topo .input { height: 42px; }
 .folha-lista { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.folha-lista button { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; border-bottom: 1px solid #f4f4f5; background: #fff; text-align: left; cursor: pointer; font-size: 14px; }
+.folha-lista button { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 6px 14px; border: 0; border-bottom: 1px solid #f4f4f5; background: #fff; text-align: left; cursor: pointer; font-size: 13px; line-height: 1.25; }
+.folha-lista button b { font-size: 13px; }
 .folha-lista button:hover { background: var(--azul-claro); }
 .folha-lista .preco { color: var(--suave); white-space: nowrap; }
 .item-linha2 label { font-size: 11px; color: var(--suave); display: block; margin-bottom: 3px; }
