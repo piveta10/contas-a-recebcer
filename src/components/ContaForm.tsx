@@ -34,6 +34,8 @@ export function ContaForm({
   const [erroCli, setErroCli] = useState("");
   const [criando, iniciar] = useTransition();
   const [venc, setVenc] = useState(inicial?.vencimento ?? somarDias(hoje, 30));
+  const [escolhendo, setEscolhendo] = useState<number | null>(null); // item com a lista de tintas aberta
+  const [filtro, setFiltro] = useState("");
   const [itens, setItens] = useState<Item[]>(
     inicial ? inicial.itens.map((i) => novoItem(i.codigo, centavosParaTexto(i.valorCentavos), String(i.quantidade))) : [novoItem()],
   );
@@ -59,6 +61,22 @@ export function ContaForm({
   );
   const mudar = (chave: number, campo: "qtd" | "valor", v: string) =>
     setItens((l) => l.map((x) => (x.chave === chave ? { ...x, [campo]: v } : x)));
+  const somarQtd = (chave: number, delta: number) =>
+    setItens((l) =>
+      l.map((x) => (x.chave === chave ? { ...x, qtd: String(Math.min(9999, Math.max(1, (Number(x.qtd) || 0) + delta))) } : x)),
+    );
+
+  const tintasFiltradas = useMemo(() => {
+    const f = filtro.trim().toLowerCase();
+    if (!f) return tintas;
+    return tintas.filter((t) => t.codigo.toLowerCase().includes(f) || t.nome.toLowerCase().includes(f));
+  }, [filtro, tintas]);
+
+  function escolherTinta(t: Tinta) {
+    if (escolhendo !== null) mudarCodigo(escolhendo, t.codigo);
+    setEscolhendo(null);
+    setFiltro("");
+  }
 
   function mudarCodigo(chave: number, codigo: string) {
     setItens((lista) =>
@@ -136,29 +154,24 @@ export function ContaForm({
         {/* Tintas */}
         <div className="campo">
           <span className="rotulo">Tintas</span>
-          <datalist id="lista-tintas">
-            {tintas.map((t) => (
-              <option key={t.id} value={t.codigo}>{t.nome}</option>
-            ))}
-          </datalist>
           {itens.map((i, idx) => {
             const t = acha(i.codigo);
             const n = idx + 1;
             return (
               <div className="item-bloco" key={i.chave}>
                 <div className="item-linha1">
-                  <input
-                    className="input"
-                    style={{ height: 46, fontWeight: 600 }}
-                    placeholder="Código"
-                    aria-label={`Código da tinta ${n}`}
-                    list="lista-tintas"
-                    value={i.codigo}
-                    onChange={(e) => mudarCodigo(i.chave, e.target.value)}
-                  />
-                  <div className={`nome-tinta${i.codigo && !t ? " erro-cod" : ""}`}>
-                    {t ? t.nome : i.codigo ? "Código não encontrado" : "Digite o código"}
-                  </div>
+                  <button
+                    type="button"
+                    className={`escolher-tinta${t ? " escolhida" : ""}`}
+                    aria-label={`Escolher tinta ${n}`}
+                    onClick={() => { setFiltro(""); setEscolhendo(i.chave); }}
+                  >
+                    {t ? (
+                      <><b>{t.codigo}</b><span>{t.nome}</span></>
+                    ) : (
+                      <span className="dica" style={{ fontSize: 14 }}>Toque para escolher a tinta ▾</span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     className="icone-btn"
@@ -172,15 +185,18 @@ export function ContaForm({
                 <div className="item-linha2">
                   <div>
                     <label htmlFor={`qtd-${i.chave}`}>Qtd</label>
-                    <input
-                      id={`qtd-${i.chave}`}
-                      className="input"
-                      style={{ height: 46, textAlign: "center" }}
-                      inputMode="numeric"
-                      value={i.qtd}
-                      disabled={!t}
-                      onChange={(e) => mudar(i.chave, "qtd", e.target.value.replace(/\D/g, ""))}
-                    />
+                    <div className="stepper">
+                      <button type="button" aria-label="Diminuir quantidade" disabled={!t || qtdNum(i.qtd) <= 1} onClick={() => somarQtd(i.chave, -1)}>−</button>
+                      <input
+                        id={`qtd-${i.chave}`}
+                        inputMode="numeric"
+                        value={i.qtd}
+                        disabled={!t}
+                        onChange={(e) => mudar(i.chave, "qtd", e.target.value.replace(/\D/g, ""))}
+                        onBlur={() => { if (!qtdNum(i.qtd)) mudar(i.chave, "qtd", "1"); }}
+                      />
+                      <button type="button" aria-label="Aumentar quantidade" disabled={!t} onClick={() => somarQtd(i.chave, 1)}>+</button>
+                    </div>
                   </div>
                   <div>
                     <label htmlFor={`val-${i.chave}`}>Valor unit. (R$)</label>
@@ -202,7 +218,7 @@ export function ContaForm({
               </div>
             );
           })}
-          <p className="dica" style={{ margin: 0 }}>Digite o código: nome e valor aparecem sozinhos (quantidade e valor podem ser ajustados).</p>
+          <p className="dica" style={{ margin: 0 }}>Escolha a tinta: nome e valor aparecem sozinhos (quantidade e valor podem ser ajustados).</p>
           <button type="button" className="btn tracejado" onClick={() => setItens((l) => [...l, novoItem()])}>
             + Adicionar outra tinta
           </button>
@@ -235,6 +251,35 @@ export function ContaForm({
         </div>
         <BotaoEnviar>{pedido ? "Enviar pedido" : "Salvar"}</BotaoEnviar>
       </footer>
+      {escolhendo !== null && (
+        <div className="folha-fundo" onClick={() => setEscolhendo(null)}>
+          <div className="folha" role="dialog" aria-label="Escolher tinta" onClick={(e) => e.stopPropagation()}>
+            <div className="folha-topo">
+              <input
+                className="input"
+                type="search"
+                placeholder="Filtrar por código ou nome"
+                aria-label="Filtrar tintas"
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+              />
+              <button type="button" className="icone-btn" aria-label="Fechar" onClick={() => setEscolhendo(null)}>
+                <IcX />
+              </button>
+            </div>
+            <div className="folha-lista">
+              {tintasFiltradas.map((t) => (
+                <button type="button" key={t.id} onClick={() => escolherTinta(t)}>
+                  <b>{t.codigo}</b>
+                  <span>{t.nome}</span>
+                  <span className="preco">{reais(t.valorCentavos)}</span>
+                </button>
+              ))}
+              {tintasFiltradas.length === 0 && <div className="vazio">Nenhuma tinta encontrada.</div>}
+            </div>
+          </div>
+        </div>
+      )}
     </form>
   );
 }
