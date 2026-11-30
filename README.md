@@ -21,6 +21,7 @@ Primeiro acesso: **usuário `admin` / senha `admin`**. O app obriga a trocar a s
 ### 1. Banco de dados (Neon)
 1. Entre em https://console.neon.tech e crie um projeto (região **São Paulo / sa-east-1**).
 2. Abra **SQL Editor**, cole todo o conteúdo do arquivo `db/schema.sql` e clique em **Run**.
+   Depois faça o mesmo com `db/tintas.sql` (cadastra as 43 tintas da planilha).
 3. Clique em **Connect** e copie a *connection string* (pode deixar "Connection pooling" ligado). Ela começa com `postgresql://...`.
 
 ### 2. GitHub
