@@ -83,6 +83,7 @@ async function lerConta(fd: FormData): Promise<ContaLida> {
   const vencimento = txt(fd, "vencimento");
   if (!clienteId) return { erro: "Escolha o cliente." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimento)) return { erro: "Informe a data de vencimento." };
+  const observacao = txt(fd, "observacao").slice(0, 300) || null;
 
   let brutos: { tintaId: number; qtd: string; valor: string }[];
   try {
@@ -113,7 +114,7 @@ async function lerConta(fd: FormData): Promise<ContaLida> {
     }
     itens.push({ tintaId: t.id, codigo: t.codigo, nome: t.nome, quantidade, valorCentavos: valor });
   }
-  return { clienteId, vencimento, itens };
+  return { clienteId, vencimento, observacao, itens };
 }
 
 const totalDe = (d: DadosEdicao) => d.itens.reduce((s, i) => s + (i.quantidade ?? 1) * i.valorCentavos, 0);
@@ -125,7 +126,12 @@ function comandosEdicao(contaId: number, d: DadosEdicao) {
   return [
     db()
       .update(contas)
-      .set({ clienteId: d.clienteId, vencimento: d.vencimento, totalCentavos: totalDe(d) })
+      .set({
+        clienteId: d.clienteId,
+        vencimento: d.vencimento,
+        totalCentavos: totalDe(d),
+        ...(d.observacao !== undefined ? { observacao: d.observacao } : {}),
+      })
       .where(eq(contas.id, contaId)),
     db().delete(contaItens).where(eq(contaItens.contaId, contaId)),
     db().insert(contaItens).values(linhasItens(d, contaId)),
@@ -144,11 +150,18 @@ export async function salvarConta(_: Estado, fd: FormData): Promise<Estado> {
     const r = await db().execute<{ id: number }>(sql`select nextval('contas_id_seq')::int as id`);
     const id = Number(r.rows[0].id);
     await db().batch([
-      db().insert(contas).values({ id, clienteId: d.clienteId, vencimento: d.vencimento, totalCentavos: totalDe(d), criadoPor: u.id }),
+      db().insert(contas).values({
+        id,
+        clienteId: d.clienteId,
+        vencimento: d.vencimento,
+        observacao: d.observacao ?? null,
+        totalCentavos: totalDe(d),
+        criadoPor: u.id,
+      }),
       db().insert(contaItens).values(linhasItens(d, id)),
     ]);
     atualizarTelas();
-    redirect("/");
+    redirect(`/contas/${id}?novo=1`); // tela "Pedido salvo" com o envio pelo WhatsApp
   }
 
   // Edição

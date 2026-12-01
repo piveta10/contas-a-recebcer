@@ -37,6 +37,10 @@ export function dataBR(iso: string, curto = false): string {
   return curto ? `${d}/${m}` : `${d}/${m}/${a}`;
 }
 
+/** Data (dd/mm/aaaa) de um instante, no fuso de São Paulo */
+export const dataDoInstante = (d: Date | string) =>
+  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(d));
+
 export function dataHoraBR(d: Date | string): string {
   return new Intl.DateTimeFormat("pt-BR", {
     timeZone: "America/Sao_Paulo",
