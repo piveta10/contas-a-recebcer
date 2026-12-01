@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS contas (
   vencimento     DATE NOT NULL,
   total_centavos INTEGER NOT NULL,
   status         TEXT NOT NULL DEFAULT 'aberta' CHECK (status IN ('aberta','paga','cancelada')),
+  observacao     TEXT,
   criado_por     INTEGER NOT NULL REFERENCES usuarios(id),
   criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   fechado_por    INTEGER REFERENCES usuarios(id),
