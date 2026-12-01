@@ -17,7 +17,7 @@ export default async function EditarConta({ params }: { params: Promise<{ id: st
   const [clientes, tintas] = await Promise.all([listarClientes(), listarTintas(true)]);
   return (
     <main className="tela">
-      <Topo titulo="Editar conta" usuario={u} voltar={`/contas/${id}`} />
+      <Topo titulo={`Editar pedido nº ${id}`} usuario={u} voltar={`/contas/${id}`} />
       <ContaForm
         clientes={clientes.map(({ id, nome }) => ({ id, nome }))}
         tintas={tintas.map(({ id, codigo, nome, valorCentavos }) => ({ id, codigo, nome, valorCentavos }))}
@@ -27,6 +27,7 @@ export default async function EditarConta({ params }: { params: Promise<{ id: st
           contaId: c.id,
           cliente: { id: c.clienteId, nome: c.clienteNome },
           vencimento: c.vencimento,
+          observacao: c.observacao,
           itens: c.itens.map((i) => ({ codigo: i.codigo, quantidade: i.quantidade, valorCentavos: i.valorCentavos })),
         }}
       />
