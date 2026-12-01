@@ -37,6 +37,7 @@ export const contas = pgTable("contas", {
   vencimento: date("vencimento", { mode: "string" }).notNull(),
   totalCentavos: integer("total_centavos").notNull(),
   status: text("status").$type<StatusConta>().notNull().default("aberta"),
+  observacao: text("observacao"),
   criadoPor: integer("criado_por").notNull(),
   criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   fechadoPor: integer("fechado_por"),
@@ -59,6 +60,8 @@ export type TipoSolicitacao = "baixa" | "exclusao" | "edicao";
 export type DadosEdicao = {
   clienteId: number;
   vencimento: string;
+  /** opcional: pedidos de edição antigos não têm */
+  observacao?: string | null;
   // quantidade opcional: pedidos antigos (antes da quantidade) valem 1
   itens: { tintaId: number | null; codigo: string; nome: string; quantidade?: number; valorCentavos: number }[];
 };
