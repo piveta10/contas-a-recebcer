@@ -11,7 +11,7 @@ export default async function NovaConta() {
   const [clientes, tintas] = await Promise.all([listarClientes(), listarTintas()]);
   return (
     <main className="tela">
-      <Topo titulo="Nova conta" usuario={u} voltar="/" />
+      <Topo titulo="Novo pedido" usuario={u} voltar="/" />
       {tintas.length === 0 && (
         <div className="conteudo" style={{ flex: 0 }}>
           <div className="aviso">Nenhuma tinta cadastrada ainda. {u.papel === "admin" ? "Cadastre em Menu › Tintas." : "Peça ao admin para cadastrar."}</div>
