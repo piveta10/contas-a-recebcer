@@ -3,18 +3,26 @@ import { notFound } from "next/navigation";
 import { cancelarPedido, darBaixa, excluirConta } from "@/lib/actions";
 import { exigirUsuario } from "@/lib/auth";
 import { detalheConta } from "@/lib/consultas";
-import { dataBR, dataHoraBR, hoje, reais, situacao } from "@/lib/format";
+import { dataBR, dataDoInstante, dataHoraBR, hoje, reais, situacao } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { BotaoEnviar } from "@/components/FormAcao";
-import { IcRelogio } from "@/components/Icones";
+import { IcCheck, IcRelogio } from "@/components/Icones";
+import { EnviarPedido } from "@/components/EnviarPedido";
 
 export const dynamic = "force-dynamic";
 
 const PEDIDO = { baixa: "Baixa pendente", exclusao: "Exclusão pendente", edicao: "Edição pendente" };
 
-export default async function DetalheConta({ params }: { params: Promise<{ id: string }> }) {
+export default async function DetalheConta({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ novo?: string }>;
+}) {
   const u = await exigirUsuario();
   const id = Number((await params).id);
+  const recemCriado = (await searchParams).novo === "1";
   const c = await detalheConta(id);
   if (!c) notFound();
 
@@ -25,8 +33,14 @@ export default async function DetalheConta({ params }: { params: Promise<{ id: s
 
   return (
     <main className="tela">
-      <Topo titulo={`Conta nº ${c.id}`} usuario={u} voltar="/" />
+      <Topo titulo={`Pedido nº ${c.id}`} usuario={u} voltar="/" />
       <div className="conteudo">
+        {recemCriado && (
+          <div className="aviso" style={{ background: "var(--verde-claro)", borderColor: "#abefc6", color: "var(--verde)" }}>
+            <IcCheck size={18} />
+            <span><b>Pedido salvo.</b> Já está em Contas a receber, vencendo em {dataBR(c.vencimento)}.</span>
+          </div>
+        )}
         {c.pendente && (
           <div className="aviso">
             <IcRelogio size={18} />
@@ -70,8 +84,29 @@ export default async function DetalheConta({ params }: { params: Promise<{ id: s
               <tr><td /><td>Total</td><td className="num">{reais(c.totalCentavos)}</td></tr>
             </tfoot>
           </table>
-          <div className="dica">Lançada por {c.criador ?? "-"} em {dataHoraBR(c.criadoEm)}</div>
+          {c.observacao && <div style={{ fontSize: 14 }}>Obs.: {c.observacao}</div>}
+          <div className="dica">Lançado por {c.criador ?? "-"} em {dataHoraBR(c.criadoEm)}</div>
         </div>
+
+        {c.status !== "cancelada" && (
+          <EnviarPedido
+            pedido={{
+              numero: c.id,
+              cliente: c.clienteNome,
+              data: dataDoInstante(c.criadoEm),
+              vencimento: dataBR(c.vencimento),
+              itens: c.itens.map((i) => ({
+                qtd: i.quantidade,
+                codigo: i.codigo,
+                nome: i.nome,
+                subtotal: reais(i.quantidade * i.valorCentavos),
+              })),
+              total: reais(c.totalCentavos),
+              observacao: c.observacao,
+              lancadoPor: c.criador ?? "-",
+            }}
+          />
+        )}
 
         {aberta && !admin && !bloqueada && (
           <p className="dica">Como operador, <b>Recebido</b>, <b>Editar</b> e <b>Excluir</b> viram pedidos para o admin aprovar.</p>
