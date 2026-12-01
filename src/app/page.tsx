@@ -15,7 +15,7 @@ function Item({ c, h }: { c: ContaLista; h: string }) {
     <Link href={`/contas/${c.id}`} className={`card item-conta ${s.grupo}`}>
       <div className="min0">
         <div className="nome">{c.clienteNome}</div>
-        <div className="sub">{resumoItens(c)}</div>
+        <div className="sub">nº {c.id} · {resumoItens(c)}</div>
         {c.pendente && <span className="etiqueta pendente">{NOME_PEDIDO[c.pendente]}</span>}
       </div>
       <div className="dir">
@@ -71,7 +71,7 @@ export default async function Inicio() {
       </div>
 
       <footer className="rodape">
-        <Link href="/contas/nova" className="btn largo"><IcMais size={20} /> Nova conta</Link>
+        <Link href="/contas/nova" className="btn largo"><IcMais size={20} /> Novo pedido</Link>
       </footer>
     </main>
   );
