@@ -23,7 +23,13 @@ export function ContaForm({
   clientes: Cliente[];
   tintas: Tinta[];
   hoje: string;
-  inicial?: { contaId: number; cliente: Cliente; vencimento: string; itens: { codigo: string; quantidade: number; valorCentavos: number }[] };
+  inicial?: {
+    contaId: number;
+    cliente: Cliente;
+    vencimento: string;
+    observacao: string | null;
+    itens: { codigo: string; quantidade: number; valorCentavos: number }[];
+  };
   /** true quando é operador editando: vira pedido para o admin */
   pedido?: boolean;
 }) {
@@ -243,6 +249,12 @@ export function ContaForm({
           <span className="dica">Vence em {dataBR(venc)}</span>
         </div>
 
+        {/* Observação */}
+        <div className="campo">
+          <label htmlFor="obs">Observação (opcional)</label>
+          <input id="obs" name="observacao" className="input" maxLength={300} defaultValue={inicial?.observacao ?? ""} placeholder="Ex.: entregar na obra" />
+        </div>
+
         {estado?.erro && <p className="erro" role="alert">{estado.erro}</p>}
       </div>
 
@@ -251,7 +263,7 @@ export function ContaForm({
           <div className="dica">Total</div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>{reais(total)}</div>
         </div>
-        <BotaoEnviar>{pedido ? "Enviar pedido" : "Salvar"}</BotaoEnviar>
+        <BotaoEnviar>{pedido ? "Enviar pedido" : inicial ? "Salvar" : "Finalizar pedido"}</BotaoEnviar>
       </footer>
       {escolhendo !== null && (
         <div className="folha-fundo" onClick={() => setEscolhendo(null)}>
