@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { sair } from "@/lib/actions";
 import {
-  IcCasa, IcCheck, IcChave, IcDoc, IcDownload, IcLista, IcMenu, IcPessoa, IcPessoas, IcRelogio, IcSair,
+  IcCasa, IcCheck, IcCifrao, IcChave, IcDoc, IcDownload, IcLista, IcMenu, IcPessoa, IcPessoas, IcRelogio, IcSair,
 } from "./Icones";
 
 export function MenuLateral({ nome, admin, pendencias }: { nome: string; admin: boolean; pendencias: number }) {
@@ -37,7 +37,8 @@ export function MenuLateral({ nome, admin, pendencias }: { nome: string; admin: 
                   <IcRelogio size={20} />Pendências
                   {pendencias > 0 && <span className="badge">{pendencias}</span>}
                 </Link>
-                <Link href="/tintas" onClick={fechar}><IcLista size={20} />Tintas (código e valor)</Link>
+                <Link href="/lucro" onClick={fechar}><IcCifrao size={20} />Lucro</Link>
+                <Link href="/tintas" onClick={fechar}><IcLista size={20} />Tintas (valor e custo)</Link>
                 <Link href="/usuarios" onClick={fechar}><IcPessoas size={20} />Usuários</Link>
                 <a href="/api/backup"><IcDownload size={20} />Backup (baixar dados)</a>
               </>

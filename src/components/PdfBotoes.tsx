@@ -3,25 +3,30 @@
 import { useState } from "react";
 import { IcCompartilhar, IcDoc } from "./Icones";
 
-export type LinhaPdf = { cliente: string; itens: string; vencimento: string; situacao: string; valor: string };
-
 /** Gera o PDF no próprio aparelho. "Compartilhar" abre o menu do celular (WhatsApp, e-mail...) sem baixar. */
 export function PdfBotoes({
   titulo,
   filtros,
+  cabecalho,
   linhas,
-  total,
+  rodape,
+  direita = [],
   emitidoPor,
+  prefixoArquivo = "fiado",
 }: {
   titulo: string;
   filtros: string;
-  linhas: LinhaPdf[];
-  total: string;
+  cabecalho: string[];
+  linhas: string[][];
+  rodape: string[];
+  /** índices das colunas alinhadas à direita (valores) */
+  direita?: number[];
   emitidoPor: string;
+  prefixoArquivo?: string;
 }) {
   const [msg, setMsg] = useState("");
   const [gerando, setGerando] = useState(false);
-  const nomeArquivo = `fiado-${new Date().toISOString().slice(0, 10)}.pdf`;
+  const nomeArquivo = `${prefixoArquivo}-${new Date().toISOString().slice(0, 10)}.pdf`;
 
   async function gerar(): Promise<Blob> {
     const { jsPDF } = await import("jspdf");
@@ -35,13 +40,13 @@ export function PdfBotoes({
     doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")} por ${emitidoPor}`, 14, 27);
     autoTable(doc, {
       startY: 32,
-      head: [["Cliente", "Tintas", "Vencimento", "Situação", "Valor"]],
-      body: linhas.map((l) => [l.cliente, l.itens, l.vencimento, l.situacao, l.valor]),
-      foot: [["", "", "", `${linhas.length} conta(s)`, total]],
+      head: [cabecalho],
+      body: linhas,
+      foot: [rodape],
       styles: { fontSize: 9, cellPadding: 2 },
       headStyles: { fillColor: [29, 78, 216] },
       footStyles: { fillColor: [244, 244, 245], textColor: 20, fontStyle: "bold" },
-      columnStyles: { 4: { halign: "right" }, 2: { cellWidth: 22 } },
+      columnStyles: Object.fromEntries(direita.map((i) => [i, { halign: "right" as const }])),
     });
     return doc.output("blob");
   }
