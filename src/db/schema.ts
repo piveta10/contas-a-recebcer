@@ -26,6 +26,8 @@ export const tintas = pgTable("tintas", {
   codigo: text("codigo").notNull().unique(),
   nome: text("nome").notNull(),
   valorCentavos: integer("valor_centavos").notNull(),
+  /** custo UNITÁRIO — só o admin vê */
+  custoCentavos: integer("custo_centavos"),
   ativa: boolean("ativa").notNull().default(true),
 });
 
@@ -53,6 +55,8 @@ export const contaItens = pgTable("conta_itens", {
   quantidade: integer("quantidade").notNull().default(1),
   /** valor UNITÁRIO */
   valorCentavos: integer("valor_centavos").notNull(),
+  /** custo UNITÁRIO guardado no dia da venda — só o admin vê */
+  custoCentavos: integer("custo_centavos"),
 });
 
 export type TipoSolicitacao = "baixa" | "exclusao" | "edicao";
@@ -63,7 +67,14 @@ export type DadosEdicao = {
   /** opcional: pedidos de edição antigos não têm */
   observacao?: string | null;
   // quantidade opcional: pedidos antigos (antes da quantidade) valem 1
-  itens: { tintaId: number | null; codigo: string; nome: string; quantidade?: number; valorCentavos: number }[];
+  itens: {
+    tintaId: number | null;
+    codigo: string;
+    nome: string;
+    quantidade?: number;
+    valorCentavos: number;
+    custoCentavos?: number | null;
+  }[];
 };
 
 export const solicitacoes = pgTable("solicitacoes", {
