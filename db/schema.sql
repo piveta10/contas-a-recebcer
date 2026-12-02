@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS tintas (
   codigo         TEXT NOT NULL UNIQUE,
   nome           TEXT NOT NULL,
   valor_centavos INTEGER NOT NULL CHECK (valor_centavos >= 0),
+  custo_centavos INTEGER CHECK (custo_centavos >= 0),  -- so admin ve
   ativa          BOOLEAN NOT NULL DEFAULT TRUE
 );
 
@@ -53,7 +54,8 @@ CREATE TABLE IF NOT EXISTS conta_itens (
   codigo         TEXT NOT NULL,
   nome           TEXT NOT NULL,
   quantidade     INTEGER NOT NULL DEFAULT 1 CHECK (quantidade > 0),
-  valor_centavos INTEGER NOT NULL  -- valor UNITARIO
+  valor_centavos INTEGER NOT NULL,  -- valor UNITARIO
+  custo_centavos INTEGER            -- custo UNITARIO no dia da venda (so admin)
 );
 
 -- Pedidos do operador que o admin aprova ou recusa
