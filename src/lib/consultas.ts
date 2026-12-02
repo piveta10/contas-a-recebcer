@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ilike, inArray, lt, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lt, lte, ne, sql, type SQL } from "drizzle-orm";
 import { db, contas, contaItens, clientes, solicitacoes, tintas, usuarios } from "@/db";
 import { hoje } from "./format";
 
@@ -139,3 +139,60 @@ export const listarUsuarios = () =>
     .select({ id: usuarios.id, nome: usuarios.nome, login: usuarios.login, papel: usuarios.papel, ativo: usuarios.ativo })
     .from(usuarios)
     .orderBy(desc(usuarios.papel), asc(usuarios.nome));
+
+// ---------------------------------------------------------------- lucro (só admin)
+
+export type BaseLucro = "vendido" | "recebido";
+
+/**
+ * Lucro no período (datas AAAA-MM-DD, fuso de São Paulo).
+ * vendido  = pedidos lançados no período (menos os excluídos)
+ * recebido = pedidos que receberam baixa no período
+ * Itens sem custo guardado ficam fora da conta e são somados à parte.
+ */
+export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
+  const dia = base === "vendido"
+    ? sql`(${contas.criadoEm} AT TIME ZONE 'America/Sao_Paulo')::date`
+    : sql`(${contas.fechadoEm} AT TIME ZONE 'America/Sao_Paulo')::date`;
+  const status = base === "vendido" ? ne(contas.status, "cancelada") : eq(contas.status, "paga");
+
+  const linhas = await db()
+    .select({
+      contaId: contas.id,
+      codigo: contaItens.codigo,
+      nome: contaItens.nome,
+      quantidade: contaItens.quantidade,
+      valor: contaItens.valorCentavos,
+      custo: contaItens.custoCentavos,
+    })
+    .from(contaItens)
+    .innerJoin(contas, eq(contas.id, contaItens.contaId))
+    .where(and(status, sql`${dia} BETWEEN ${de}::date AND ${ate}::date`));
+
+  let vendas = 0, custo = 0, semCustoValor = 0, semCustoItens = 0;
+  const porTinta = new Map<string, { codigo: string; nome: string; qtd: number; lucro: number }>();
+  for (const l of linhas) {
+    const venda = l.quantidade * l.valor;
+    if (l.custo === null) {
+      semCustoValor += venda;
+      semCustoItens += 1;
+      continue;
+    }
+    const c = l.quantidade * l.custo;
+    vendas += venda;
+    custo += c;
+    const t = porTinta.get(l.codigo) ?? { codigo: l.codigo, nome: l.nome, qtd: 0, lucro: 0 };
+    t.qtd += l.quantidade;
+    t.lucro += venda - c;
+    porTinta.set(l.codigo, t);
+  }
+  return {
+    pedidos: new Set(linhas.map((l) => l.contaId)).size,
+    vendas,
+    custo,
+    lucro: vendas - custo,
+    semCustoValor,
+    semCustoItens,
+    porTinta: [...porTinta.values()].sort((a, b) => b.lucro - a.lucro),
+  };
+}

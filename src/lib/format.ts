@@ -37,6 +37,10 @@ export function dataBR(iso: string, curto = false): string {
   return curto ? `${d}/${m}` : `${d}/${m}/${a}`;
 }
 
+/** 0.345 -> "34,5%" */
+export const porcento = (fracao: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(fracao);
+
 /** Data (dd/mm/aaaa) de um instante, no fuso de São Paulo */
 export const dataDoInstante = (d: Date | string) =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(new Date(d));

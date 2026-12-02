@@ -112,14 +112,15 @@ async function lerConta(fd: FormData): Promise<ContaLida> {
     if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 9999) {
       return { erro: `Quantidade inválida para ${t.codigo}.` };
     }
-    itens.push({ tintaId: t.id, codigo: t.codigo, nome: t.nome, quantidade, valorCentavos: valor });
+    // custo guardado no dia da venda: mudar o custo depois não altera o lucro deste pedido
+    itens.push({ tintaId: t.id, codigo: t.codigo, nome: t.nome, quantidade, valorCentavos: valor, custoCentavos: t.custoCentavos ?? null });
   }
   return { clienteId, vencimento, observacao, itens };
 }
 
 const totalDe = (d: DadosEdicao) => d.itens.reduce((s, i) => s + (i.quantidade ?? 1) * i.valorCentavos, 0);
 const linhasItens = (d: DadosEdicao, contaId: number) =>
-  d.itens.map((i) => ({ ...i, quantidade: i.quantidade ?? 1, contaId }));
+  d.itens.map((i) => ({ ...i, quantidade: i.quantidade ?? 1, custoCentavos: i.custoCentavos ?? null, contaId }));
 
 /** Comandos que aplicam uma edição (rodados juntos num db().batch = transação). */
 function comandosEdicao(contaId: number, d: DadosEdicao) {
@@ -338,13 +339,16 @@ export async function salvarTinta(_: Estado, fd: FormData): Promise<Estado> {
   const codigo = txt(fd, "codigo");
   const nome = txt(fd, "nome");
   const valor = paraCentavos(txt(fd, "valor"));
+  const custoTxt = txt(fd, "custo");
+  const custo = custoTxt ? paraCentavos(custoTxt) : null; // vazio = sem custo
   if (!codigo || !nome) return { erro: "Preencha código e nome." };
   if (valor === null) return { erro: "Valor inválido." };
+  if (custoTxt && custo === null) return { erro: "Custo inválido." };
   try {
     if (id) {
-      await db().update(tintas).set({ codigo, nome, valorCentavos: valor }).where(eq(tintas.id, id));
+      await db().update(tintas).set({ codigo, nome, valorCentavos: valor, custoCentavos: custo }).where(eq(tintas.id, id));
     } else {
-      await db().insert(tintas).values({ codigo, nome, valorCentavos: valor });
+      await db().insert(tintas).values({ codigo, nome, valorCentavos: valor, custoCentavos: custo });
     }
   } catch (e) {
     if (duplicado(e)) return { erro: `O código ${codigo} já existe.` };
