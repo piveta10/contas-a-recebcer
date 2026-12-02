@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cancelarPedido, darBaixa, excluirConta } from "@/lib/actions";
 import { exigirUsuario } from "@/lib/auth";
 import { detalheConta } from "@/lib/consultas";
-import { dataBR, dataDoInstante, dataHoraBR, hoje, reais, situacao } from "@/lib/format";
+import { dataBR, dataDoInstante, dataHoraBR, hoje, porcento, reais, situacao } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { BotaoEnviar } from "@/components/FormAcao";
 import { IcCheck, IcRelogio } from "@/components/Icones";
@@ -30,6 +30,16 @@ export default async function DetalheConta({
   const aberta = c.status === "aberta";
   const s = situacao(c.vencimento, hoje());
   const bloqueada = !!c.pendente;
+
+  // lucro: calculado só para o admin (o operador nunca recebe custo)
+  const lucroAdmin = admin
+    ? (() => {
+        const comCusto = c.itens.filter((i) => i.custoCentavos !== null);
+        const venda = comCusto.reduce((s, i) => s + i.quantidade * i.valorCentavos, 0);
+        const custo = comCusto.reduce((s, i) => s + i.quantidade * (i.custoCentavos ?? 0), 0);
+        return { venda, custo, lucro: venda - custo, semCusto: c.itens.length - comCusto.length };
+      })()
+    : null;
 
   return (
     <main className="tela">
@@ -87,6 +97,29 @@ export default async function DetalheConta({
           {c.observacao && <div style={{ fontSize: 14 }}>Obs.: {c.observacao}</div>}
           <div className="dica">Lançado por {c.criador ?? "-"} em {dataHoraBR(c.criadoEm)}</div>
         </div>
+
+        {lucroAdmin && (
+          <div className="card" style={{ background: "var(--verde-claro)", borderColor: "#abefc6", display: "flex", flexDirection: "column", gap: 6, fontSize: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <b style={{ color: "var(--verde)" }}>Lucro deste pedido</b>
+              <span className="etiqueta edicao" style={{ marginTop: 0 }}>SÓ ADMIN</span>
+            </div>
+            {lucroAdmin.venda > 0 ? (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between" }}><span>Venda</span><span>{reais(lucroAdmin.venda)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between" }}><span>Custo</span><span>{reais(lucroAdmin.custo)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: 16, color: lucroAdmin.lucro < 0 ? "var(--vermelho)" : "var(--verde)", borderTop: "1px solid #abefc6", paddingTop: 6 }}>
+                  <span>Lucro</span><span>{reais(lucroAdmin.lucro)} · {porcento(lucroAdmin.lucro / lucroAdmin.venda)}</span>
+                </div>
+              </>
+            ) : null}
+            {lucroAdmin.semCusto > 0 && (
+              <div className="dica">
+                {lucroAdmin.semCusto === c.itens.length ? "Pedido lançado sem custo cadastrado: fora do cálculo de lucro." : `${lucroAdmin.semCusto} item(ns) sem custo ficaram fora do cálculo.`}
+              </div>
+            )}
+          </div>
+        )}
 
         {c.status !== "cancelada" && (
           <EnviarPedido
