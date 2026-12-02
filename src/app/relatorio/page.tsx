@@ -108,14 +108,16 @@ export default async function Relatorio({
           titulo="Relatório de contas – Fiado"
           filtros={filtrosTexto}
           emitidoPor={u.nome}
-          total={reais(total)}
-          linhas={lista.map((c) => ({
-            cliente: c.clienteNome,
-            itens: c.itens.map((i) => `${itemTexto(i)} (${reais(i.quantidade * i.valorCentavos)})`).join("\n"),
-            vencimento: dataBR(c.vencimento),
-            situacao: sitTxt(c),
-            valor: reais(c.totalCentavos),
-          }))}
+          cabecalho={["Cliente", "Tintas", "Vencimento", "Situação", "Valor"]}
+          direita={[4]}
+          rodape={["", "", "", `${lista.length} conta(s)`, reais(total)]}
+          linhas={lista.map((c) => [
+            c.clienteNome,
+            c.itens.map((i) => `${itemTexto(i)} (${reais(i.quantidade * i.valorCentavos)})`).join("\n"),
+            dataBR(c.vencimento),
+            sitTxt(c),
+            reais(c.totalCentavos),
+          ])}
         />
       </footer>
     </main>
