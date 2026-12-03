@@ -40,7 +40,8 @@ export function ContaForm({
   const [listaCliAberta, setListaCliAberta] = useState(false);
   const [erroCli, setErroCli] = useState("");
   const [criando, iniciar] = useTransition();
-  const [venc, setVenc] = useState(inicial?.vencimento ?? somarDias(hoje, 30));
+  // abre com o dia de hoje e nenhum prazo marcado; sem escolha, vence no dia em que foi tirado
+  const [venc, setVenc] = useState(inicial?.vencimento ?? hoje);
   const [escolhendo, setEscolhendo] = useState<number | null>(null); // item com a lista de tintas aberta
   const [filtro, setFiltro] = useState("");
   const [itens, setItens] = useState<Item[]>(
@@ -246,7 +247,9 @@ export function ContaForm({
               );
             })}
           </div>
-          <span className="dica">Vence em {dataBR(venc)}</span>
+          <span className="dica" style={venc === hoje ? { color: "var(--laranja)", fontWeight: 600 } : undefined}>
+            {venc === hoje ? `Vence hoje (${dataBR(venc)})` : `Vence em ${dataBR(venc)}`}
+          </span>
         </div>
 
         {/* Observação */}
