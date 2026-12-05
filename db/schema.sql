@@ -62,8 +62,10 @@ CREATE TABLE IF NOT EXISTS conta_itens (
 CREATE TABLE IF NOT EXISTS solicitacoes (
   id             SERIAL PRIMARY KEY,
   conta_id       INTEGER NOT NULL REFERENCES contas(id) ON DELETE CASCADE,
-  tipo           TEXT NOT NULL CHECK (tipo IN ('baixa','exclusao','edicao')),
+  tipo           TEXT NOT NULL CHECK (tipo IN ('baixa','exclusao','edicao','pagamento')),
   dados          JSONB,
+  valor_centavos INTEGER,   -- pedido de pagamento: valor
+  pago_em        DATE,      -- pedido de pagamento: data do recebimento
   motivo         TEXT,
   status         TEXT NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','aprovada','recusada')),
   solicitado_por INTEGER NOT NULL REFERENCES usuarios(id),
@@ -74,6 +76,17 @@ CREATE TABLE IF NOT EXISTS solicitacoes (
 -- Uma conta so pode ter UM pedido pendente por vez
 CREATE UNIQUE INDEX IF NOT EXISTS solicitacao_pendente_unica
   ON solicitacoes (conta_id) WHERE status = 'pendente';
+
+-- Pagamentos (parciais ou total) de cada conta. Quando a soma chega ao total, a conta fica 'paga'.
+CREATE TABLE IF NOT EXISTS pagamentos (
+  id             SERIAL PRIMARY KEY,
+  conta_id       INTEGER NOT NULL REFERENCES contas(id) ON DELETE CASCADE,
+  valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+  pago_em        DATE NOT NULL,
+  lancado_por    INTEGER NOT NULL REFERENCES usuarios(id),
+  lancado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS pagamentos_conta ON pagamentos (conta_id);
 
 -- Usuario inicial: login "admin", senha "admin".
 -- No primeiro acesso o app obriga a trocar a senha.
