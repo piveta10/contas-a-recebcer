@@ -59,7 +59,7 @@ export const contaItens = pgTable("conta_itens", {
   custoCentavos: integer("custo_centavos"),
 });
 
-export type TipoSolicitacao = "baixa" | "exclusao" | "edicao";
+export type TipoSolicitacao = "baixa" | "exclusao" | "edicao" | "pagamento";
 
 export type DadosEdicao = {
   clienteId: number;
@@ -83,9 +83,22 @@ export const solicitacoes = pgTable("solicitacoes", {
   tipo: text("tipo").$type<TipoSolicitacao>().notNull(),
   dados: jsonb("dados").$type<DadosEdicao | null>(),
   motivo: text("motivo"),
+  /** pedido de pagamento: valor e data do recebimento */
+  valorCentavos: integer("valor_centavos"),
+  pagoEm: date("pago_em", { mode: "string" }),
   status: text("status").$type<"pendente" | "aprovada" | "recusada">().notNull().default("pendente"),
   solicitadoPor: integer("solicitado_por").notNull(),
   solicitadoEm: timestamp("solicitado_em", { withTimezone: true }).notNull().defaultNow(),
   decididoPor: integer("decidido_por"),
   decididoEm: timestamp("decidido_em", { withTimezone: true }),
+});
+
+/** Pagamentos (parciais ou total). Quando a soma chega ao total, a conta fica "paga". */
+export const pagamentos = pgTable("pagamentos", {
+  id: serial("id").primaryKey(),
+  contaId: integer("conta_id").notNull(),
+  valorCentavos: integer("valor_centavos").notNull(),
+  pagoEm: date("pago_em", { mode: "string" }).notNull(),
+  lancadoPor: integer("lancado_por").notNull(),
+  lancadoEm: timestamp("lancado_em", { withTimezone: true }).notNull().defaultNow(),
 });
