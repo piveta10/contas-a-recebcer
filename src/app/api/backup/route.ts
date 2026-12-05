@@ -1,4 +1,4 @@
-import { db, clientes, contaItens, contas, solicitacoes, tintas, usuarios } from "@/db";
+import { db, clientes, contaItens, contas, pagamentos, solicitacoes, tintas, usuarios } from "@/db";
 import { usuarioAtual } from "@/lib/auth";
 import { hoje } from "@/lib/format";
 
@@ -13,6 +13,7 @@ export async function GET() {
     clientes: await d.select().from(clientes),
     tintas: await d.select().from(tintas),
     contas: await d.select().from(contas),
+    pagamentos: await d.select().from(pagamentos),
     contaItens: await d.select().from(contaItens),
     solicitacoes: await d.select().from(solicitacoes),
   };
