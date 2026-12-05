@@ -31,10 +31,15 @@ export default async function Relatorio({
   const h = hoje();
 
   const lista = await listarContas({ status, cliente, de, ate });
-  const total = lista.reduce((s, c) => s + c.totalCentavos, 0);
+  // em aberto: só o que falta receber (descontando pagamentos parciais)
+  const total = lista.reduce((s, c) => s + c.saldoCentavos, 0);
 
   const sitTxt = (c: (typeof lista)[number]) =>
-    c.status === "paga" ? "Paga" : c.status === "cancelada" ? "Excluída" : situacao(c.vencimento, h).texto;
+    c.status === "paga"
+      ? "Paga"
+      : c.status === "cancelada"
+        ? "Excluída"
+        : situacao(c.vencimento, h).texto + (c.pagoCentavos > 0 ? ` · parcial, falta de ${reais(c.totalCentavos)}` : "");
 
   const rotuloStatus = STATUS.find((s) => s.v === status)!.rotulo;
   const filtrosTexto = [
@@ -90,7 +95,7 @@ export default async function Relatorio({
                       <div className="dica">{resumoItens(c)} · {sitTxt(c)}</div>
                     </td>
                     <td className={g === "vencida" ? "vencida-txt" : g === "hoje" ? "hoje-txt" : undefined}>{dataBR(c.vencimento, true)}</td>
-                    <td className="num">{reais(c.totalCentavos)}</td>
+                    <td className="num">{reais(c.saldoCentavos)}</td>
                   </tr>
                 );
               })}
@@ -116,7 +121,7 @@ export default async function Relatorio({
             c.itens.map((i) => `${itemTexto(i)} (${reais(i.quantidade * i.valorCentavos)})`).join("\n"),
             dataBR(c.vencimento),
             sitTxt(c),
-            reais(c.totalCentavos),
+            reais(c.saldoCentavos),
           ])}
         />
       </footer>
