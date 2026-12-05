@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cancelarPedido, darBaixa, excluirConta } from "@/lib/actions";
+import { cancelarPedido, excluirConta } from "@/lib/actions";
 import { exigirUsuario } from "@/lib/auth";
 import { detalheConta } from "@/lib/consultas";
 import { dataBR, dataDoInstante, dataHoraBR, hoje, porcento, reais, situacao } from "@/lib/format";
@@ -8,10 +8,11 @@ import { Topo } from "@/components/Topo";
 import { BotaoEnviar } from "@/components/FormAcao";
 import { IcCheck, IcRelogio } from "@/components/Icones";
 import { EnviarPedido } from "@/components/EnviarPedido";
+import { ReceberPagamento } from "@/components/ReceberPagamento";
 
 export const dynamic = "force-dynamic";
 
-const PEDIDO = { baixa: "Baixa pendente", exclusao: "Exclusão pendente", edicao: "Edição pendente" };
+const PEDIDO = { baixa: "Baixa pendente", exclusao: "Exclusão pendente", edicao: "Edição pendente", pagamento: "Pagamento pendente" };
 
 export default async function DetalheConta({
   params,
@@ -55,7 +56,8 @@ export default async function DetalheConta({
           <div className="aviso">
             <IcRelogio size={18} />
             <div style={{ flex: 1 }}>
-              <b>{PEDIDO[c.pendente.s.tipo]}</b> · pedida por {c.pendente.por} em {dataHoraBR(c.pendente.s.solicitadoEm)}.
+              <b>{PEDIDO[c.pendente.s.tipo]}</b>
+              {c.pendente.s.tipo === "pagamento" && c.pendente.s.valorCentavos ? ` de ${reais(c.pendente.s.valorCentavos)}${c.pendente.s.pagoEm ? ` (recebido em ${dataBR(c.pendente.s.pagoEm)})` : ""}` : ""} · pedido por {c.pendente.por} em {dataHoraBR(c.pendente.s.solicitadoEm)}.
               {admin ? " Resolva em Pendências." : " Aguardando o admin."}
               {c.pendente.s.motivo && <div>Motivo: {c.pendente.s.motivo}</div>}
               {(admin || c.pendente.s.solicitadoPor === u.id) && (
@@ -98,6 +100,31 @@ export default async function DetalheConta({
           <div className="dica">Lançado por {c.criador ?? "-"} em {dataHoraBR(c.criadoEm)}</div>
         </div>
 
+        {c.pagamentos.length > 0 && (
+          <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <b>Pagamentos</b>
+              {aberta && <span className="etiqueta parcial" style={{ marginTop: 0 }}>PARCIAL</span>}
+            </div>
+            <div className="barra" aria-hidden="true">
+              <div style={{ width: `${Math.min(100, Math.round((c.pagoCentavos / c.totalCentavos) * 100))}%` }} />
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between" }}><span>Já recebido</span><span>{reais(c.pagoCentavos)}</span></div>
+            {aberta && (
+              <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: 17, color: "var(--vermelho)" }}>
+                <span>Falta receber</span><span>{reais(c.faltaCentavos)}</span>
+              </div>
+            )}
+            <div style={{ borderTop: "1px solid #f4f4f5", paddingTop: 8, display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+              {c.pagamentos.map(({ p, por }) => (
+                <div key={p.id} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <span>{dataBR(p.pagoEm)} · por {por}</span><b>{reais(p.valorCentavos)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {lucroAdmin && (
           <div className="card" style={{ background: "var(--verde-claro)", borderColor: "#abefc6", display: "flex", flexDirection: "column", gap: 6, fontSize: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -135,6 +162,9 @@ export default async function DetalheConta({
                 subtotal: reais(i.quantidade * i.valorCentavos),
               })),
               total: reais(c.totalCentavos),
+              // pagamento parcial: a imagem/PDF mostram "Já pago" e "Falta"
+              pago: aberta && c.pagoCentavos > 0 ? reais(c.pagoCentavos) : null,
+              falta: aberta && c.pagoCentavos > 0 ? reais(c.faltaCentavos) : null,
               observacao: c.observacao,
               lancadoPor: c.criador ?? "-",
             }}
@@ -142,16 +172,13 @@ export default async function DetalheConta({
         )}
 
         {aberta && !admin && !bloqueada && (
-          <p className="dica">Como operador, <b>Recebido</b>, <b>Editar</b> e <b>Excluir</b> viram pedidos para o admin aprovar.</p>
+          <p className="dica">Como operador, <b>Pagamento</b>, <b>Editar</b> e <b>Excluir</b> viram pedidos para o admin aprovar.</p>
         )}
       </div>
 
       {aberta && !bloqueada && (
         <footer className="rodape" style={{ flexDirection: "column", alignItems: "stretch" }}>
-          <form action={darBaixa}>
-            <input type="hidden" name="contaId" value={c.id} />
-            <BotaoEnviar className="btn largo">{admin ? "Recebido (dar baixa)" : "Pedir baixa (recebido)"}</BotaoEnviar>
-          </form>
+          <ReceberPagamento key={c.pagoCentavos} contaId={c.id} cliente={c.clienteNome} falta={c.faltaCentavos} admin={admin} hoje={hoje()} />
           <div className="linha">
             <Link href={`/contas/${c.id}/editar`} className="btn sec peq">{admin ? "Editar" : "Pedir edição"}</Link>
             <details className="acao">
