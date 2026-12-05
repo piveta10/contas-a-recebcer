@@ -92,7 +92,7 @@ export default async function Lucro({
               {r.porTinta.map((t) => (
                 <tr key={t.codigo}>
                   <td><b>{t.codigo}</b> <span className="dica">{t.nome}</span></td>
-                  <td className="num">{t.qtd}</td>
+                  <td className="num">{t.qtd.toLocaleString("pt-BR")}</td>
                   <td className="num" style={{ color: t.lucro < 0 ? "var(--vermelho)" : "var(--verde)", fontWeight: 600 }}>{reais(t.lucro)}</td>
                 </tr>
               ))}
@@ -105,10 +105,10 @@ export default async function Lucro({
       <footer className="rodape">
         <PdfBotoes
           titulo={`Lucro – ${rotuloPeriodo}`}
-          filtros={`${base === "vendido" ? "Vendido (pedidos lançados)" : "Recebido (pedidos pagos)"} · Vendas ${reais(r.vendas)} · Custo ${reais(r.custo)} · Margem ${porcento(margem)}${r.semCustoItens ? ` · ${r.semCustoItens} item(ns) sem custo fora do cálculo` : ""}`}
+          filtros={`${base === "vendido" ? "Vendido (pedidos lançados)" : "Recebido (pagamentos no período)"} · Vendas ${reais(r.vendas)} · Custo ${reais(r.custo)} · Margem ${porcento(margem)}${r.semCustoItens ? ` · ${r.semCustoItens} item(ns) sem custo fora do cálculo` : ""}`}
           cabecalho={["Código", "Tinta", "Qtd", "Lucro"]}
           direita={[2, 3]}
-          linhas={r.porTinta.map((t) => [t.codigo, t.nome, String(t.qtd), reais(t.lucro)])}
+          linhas={r.porTinta.map((t) => [t.codigo, t.nome, t.qtd.toLocaleString("pt-BR"), reais(t.lucro)])}
           rodape={["", "LUCRO TOTAL", "", reais(r.lucro)]}
           emitidoPor={u.nome}
           prefixoArquivo="lucro"
