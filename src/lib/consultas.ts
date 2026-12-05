@@ -1,7 +1,18 @@
 import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, lt, lte, ne, sql, type SQL } from "drizzle-orm";
-import { db, contas, contaItens, clientes, solicitacoes, tintas, usuarios } from "@/db";
+import { db, contas, contaItens, clientes, pagamentos, solicitacoes, tintas, usuarios } from "@/db";
 import { hoje } from "./format";
+
+/** Soma paga por conta (pagamentos parciais) */
+async function somasPagas(ids: number[]) {
+  if (!ids.length) return new Map<number, number>();
+  const r = await db()
+    .select({ contaId: pagamentos.contaId, n: sql<number>`sum(${pagamentos.valorCentavos})::int` })
+    .from(pagamentos)
+    .where(inArray(pagamentos.contaId, ids))
+    .groupBy(pagamentos.contaId);
+  return new Map(r.map((x) => [x.contaId, Number(x.n)]));
+}
 
 export type FiltroStatus = "aberta" | "vencida" | "paga" | "cancelada" | "todas";
 
@@ -37,15 +48,20 @@ export async function listarContas(f: { status?: FiltroStatus; cliente?: string;
 
   if (!linhas.length) return [];
   const ids = linhas.map((l) => l.id);
-  const [itens, pend] = await Promise.all([
+  const [itens, pend, pagos] = await Promise.all([
     db().select().from(contaItens).where(inArray(contaItens.contaId, ids)).orderBy(asc(contaItens.id)),
     db()
       .select({ contaId: solicitacoes.contaId, tipo: solicitacoes.tipo })
       .from(solicitacoes)
       .where(and(inArray(solicitacoes.contaId, ids), eq(solicitacoes.status, "pendente"))),
+    somasPagas(ids),
   ]);
   return linhas.map((l) => ({
     ...l,
+    /** já recebido em pagamentos parciais */
+    pagoCentavos: pagos.get(l.id) ?? 0,
+    /** em aberto: o que falta receber; paga/excluída: o total */
+    saldoCentavos: l.status === "aberta" ? l.totalCentavos - (pagos.get(l.id) ?? 0) : l.totalCentavos,
     itens: itens.filter((i) => i.contaId === l.id),
     pendente: pend.find((p) => p.contaId === l.id)?.tipo ?? null,
   }));
@@ -65,7 +81,7 @@ export async function detalheConta(id: number) {
     .where(eq(contas.id, id))
     .limit(1);
   if (!c) return null;
-  const [itens, [pend], criador, fechador] = await Promise.all([
+  const [itens, [pend], criador, fechador, pags] = await Promise.all([
     db().select().from(contaItens).where(eq(contaItens.contaId, id)).orderBy(asc(contaItens.id)),
     db()
       .select({ s: solicitacoes, por: usuarios.nome })
@@ -75,8 +91,25 @@ export async function detalheConta(id: number) {
       .limit(1),
     nomeUsuario(c.conta.criadoPor),
     nomeUsuario(c.conta.fechadoPor),
+    db()
+      .select({ p: pagamentos, por: usuarios.nome })
+      .from(pagamentos)
+      .innerJoin(usuarios, eq(usuarios.id, pagamentos.lancadoPor))
+      .where(eq(pagamentos.contaId, id))
+      .orderBy(asc(pagamentos.pagoEm), asc(pagamentos.id)),
   ]);
-  return { ...c.conta, clienteNome: c.clienteNome, itens, pendente: pend ?? null, criador, fechador };
+  const pagoCentavos = pags.reduce((s, x) => s + x.p.valorCentavos, 0);
+  return {
+    ...c.conta,
+    clienteNome: c.clienteNome,
+    itens,
+    pendente: pend ?? null,
+    criador,
+    fechador,
+    pagamentos: pags,
+    pagoCentavos,
+    faltaCentavos: Math.max(0, c.conta.totalCentavos - pagoCentavos),
+  };
 }
 
 export async function listarPendencias() {
@@ -105,8 +138,10 @@ export async function listarPendencias() {
   const itensAtuais = idsContas.length
     ? await db().select().from(contaItens).where(inArray(contaItens.contaId, idsContas)).orderBy(asc(contaItens.id))
     : [];
+  const pagos = await somasPagas([...new Set(linhas.map((l) => l.s.contaId))]);
   return linhas.map((l) => ({
     ...l,
+    pagoCentavos: pagos.get(l.s.contaId) ?? 0,
     novoClienteNome: l.s.dados ? nomes.find((n) => n.id === l.s.dados!.clienteId)?.nome ?? "?" : null,
     itensAtuais: itensAtuais.filter((i) => i.contaId === l.s.contaId),
   }));
@@ -147,52 +182,86 @@ export type BaseLucro = "vendido" | "recebido";
 /**
  * Lucro no período (datas AAAA-MM-DD, fuso de São Paulo).
  * vendido  = pedidos lançados no período (menos os excluídos)
- * recebido = pedidos que receberam baixa no período
+ * recebido = pagamentos recebidos no período. Pagamento parcial conta a parte
+ *            proporcional do pedido, na data em que foi pago. Contas pagas antes
+ *            do pagamento parcial existir (sem pagamentos) contam pela data da baixa.
  * Itens sem custo guardado ficam fora da conta e são somados à parte.
  */
 export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
-  const dia = base === "vendido"
-    ? sql`(${contas.criadoEm} AT TIME ZONE 'America/Sao_Paulo')::date`
-    : sql`(${contas.fechadoEm} AT TIME ZONE 'America/Sao_Paulo')::date`;
-  const status = base === "vendido" ? ne(contas.status, "cancelada") : eq(contas.status, "paga");
-
-  const linhas = await db()
-    .select({
-      contaId: contas.id,
-      codigo: contaItens.codigo,
-      nome: contaItens.nome,
-      quantidade: contaItens.quantidade,
-      valor: contaItens.valorCentavos,
-      custo: contaItens.custoCentavos,
-    })
-    .from(contaItens)
-    .innerJoin(contas, eq(contas.id, contaItens.contaId))
-    .where(and(status, sql`${dia} BETWEEN ${de}::date AND ${ate}::date`));
+  // fração de cada pedido que entra no período (1 = pedido inteiro)
+  const fracao = new Map<number, number>();
+  if (base === "vendido") {
+    const r = await db()
+      .select({ id: contas.id })
+      .from(contas)
+      .where(and(ne(contas.status, "cancelada"), sql`(${contas.criadoEm} AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN ${de}::date AND ${ate}::date`));
+    for (const x of r) fracao.set(x.id, 1);
+  } else {
+    const [pags, antigas] = await Promise.all([
+      db()
+        .select({ id: contas.id, total: contas.totalCentavos, pago: sql<number>`sum(${pagamentos.valorCentavos})::int` })
+        .from(pagamentos)
+        .innerJoin(contas, eq(contas.id, pagamentos.contaId))
+        .where(and(ne(contas.status, "cancelada"), sql`${pagamentos.pagoEm} BETWEEN ${de}::date AND ${ate}::date`))
+        .groupBy(contas.id, contas.totalCentavos),
+      db()
+        .select({ id: contas.id })
+        .from(contas)
+        .where(
+          and(
+            eq(contas.status, "paga"),
+            sql`(${contas.fechadoEm} AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN ${de}::date AND ${ate}::date`,
+            sql`not exists (select 1 from pagamentos p where p.conta_id = ${contas.id})`,
+          ),
+        ),
+    ]);
+    for (const x of pags) if (x.total > 0) fracao.set(x.id, Math.min(1, Number(x.pago) / x.total));
+    for (const x of antigas) fracao.set(x.id, 1);
+  }
+  const ids = [...fracao.keys()];
+  const linhas = ids.length
+    ? await db()
+        .select({
+          contaId: contaItens.contaId,
+          codigo: contaItens.codigo,
+          nome: contaItens.nome,
+          quantidade: contaItens.quantidade,
+          valor: contaItens.valorCentavos,
+          custo: contaItens.custoCentavos,
+        })
+        .from(contaItens)
+        .where(inArray(contaItens.contaId, ids))
+    : [];
 
   let vendas = 0, custo = 0, semCustoValor = 0, semCustoItens = 0;
   const porTinta = new Map<string, { codigo: string; nome: string; qtd: number; lucro: number }>();
   for (const l of linhas) {
-    const venda = l.quantidade * l.valor;
+    const f = fracao.get(l.contaId) ?? 0;
+    const venda = l.quantidade * l.valor * f;
     if (l.custo === null) {
       semCustoValor += venda;
       semCustoItens += 1;
       continue;
     }
-    const c = l.quantidade * l.custo;
+    const c = l.quantidade * l.custo * f;
     vendas += venda;
     custo += c;
     const t = porTinta.get(l.codigo) ?? { codigo: l.codigo, nome: l.nome, qtd: 0, lucro: 0 };
-    t.qtd += l.quantidade;
+    t.qtd += l.quantidade * f;
     t.lucro += venda - c;
     porTinta.set(l.codigo, t);
   }
+  vendas = Math.round(vendas);
+  custo = Math.round(custo);
   return {
-    pedidos: new Set(linhas.map((l) => l.contaId)).size,
+    pedidos: ids.length,
     vendas,
     custo,
     lucro: vendas - custo,
-    semCustoValor,
+    semCustoValor: Math.round(semCustoValor),
     semCustoItens,
-    porTinta: [...porTinta.values()].sort((a, b) => b.lucro - a.lucro),
+    porTinta: [...porTinta.values()]
+      .map((t) => ({ ...t, qtd: Math.round(t.qtd * 10) / 10, lucro: Math.round(t.lucro) }))
+      .sort((a, b) => b.lucro - a.lucro),
   };
 }

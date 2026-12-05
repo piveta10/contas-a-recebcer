@@ -9,6 +9,7 @@ import {
   clientes,
   contaItens,
   contas,
+  pagamentos,
   solicitacoes,
   tintas,
   usuarios,
@@ -16,7 +17,7 @@ import {
   type TipoSolicitacao,
 } from "@/db";
 import { criarSessao, encerrarSessao, exigirAdmin, exigirUsuario } from "./auth";
-import { paraCentavos } from "./format";
+import { hoje, paraCentavos, reais } from "./format";
 
 export type Estado = { erro?: string; ok?: string } | undefined;
 
@@ -122,8 +123,30 @@ const totalDe = (d: DadosEdicao) => d.itens.reduce((s, i) => s + (i.quantidade ?
 const linhasItens = (d: DadosEdicao, contaId: number) =>
   d.itens.map((i) => ({ ...i, quantidade: i.quantidade ?? 1, custoCentavos: i.custoCentavos ?? null, contaId }));
 
+/** Quanto já foi pago (soma dos pagamentos parciais) */
+async function somaPaga(contaId: number) {
+  const [r] = await db()
+    .select({ n: sql<number>`coalesce(sum(${pagamentos.valorCentavos}), 0)::int` })
+    .from(pagamentos)
+    .where(eq(pagamentos.contaId, contaId));
+  return Number(r?.n ?? 0);
+}
+
+/** Marca a conta como paga se os pagamentos já cobrem o total (roda no fim do batch). */
+const quitarSePago = (contaId: number, userId: number, agora: Date) =>
+  db()
+    .update(contas)
+    .set({ status: "paga", fechadoPor: userId, fechadoEm: agora })
+    .where(
+      and(
+        eq(contas.id, contaId),
+        eq(contas.status, "aberta"),
+        sql`${contas.totalCentavos} <= (select coalesce(sum(valor_centavos), 0) from pagamentos where conta_id = ${contaId})`,
+      ),
+    );
+
 /** Comandos que aplicam uma edição (rodados juntos num db().batch = transação). */
-function comandosEdicao(contaId: number, d: DadosEdicao) {
+function comandosEdicao(contaId: number, d: DadosEdicao, userId: number) {
   return [
     db()
       .update(contas)
@@ -136,6 +159,8 @@ function comandosEdicao(contaId: number, d: DadosEdicao) {
       .where(eq(contas.id, contaId)),
     db().delete(contaItens).where(eq(contaItens.contaId, contaId)),
     db().insert(contaItens).values(linhasItens(d, contaId)),
+    // se o novo total ficou igual ao que já foi pago, a conta fica quitada
+    quitarSePago(contaId, userId, new Date()),
   ] as const;
 }
 
@@ -168,9 +193,11 @@ export async function salvarConta(_: Estado, fd: FormData): Promise<Estado> {
   // Edição
   const [c] = await db().select().from(contas).where(eq(contas.id, contaId)).limit(1);
   if (!c || c.status !== "aberta") return { erro: "Só contas em aberto podem ser editadas." };
+  const pago = await somaPaga(contaId);
+  if (totalDe(d) < pago) return { erro: `O novo total não pode ser menor que o já recebido (${reais(pago)}).` };
 
   if (u.papel === "admin") {
-    await db().batch(comandosEdicao(contaId, d));
+    await db().batch(comandosEdicao(contaId, d, u.id));
   } else {
     try {
       await db().insert(solicitacoes).values({ contaId, tipo: "edicao", dados: d, solicitadoPor: u.id });
@@ -221,11 +248,46 @@ async function baixarOuExcluir(tipo: "baixa" | "exclusao", fd: FormData) {
   redirect(`/contas/${contaId}`);
 }
 
-export async function darBaixa(fd: FormData) {
-  await baixarOuExcluir("baixa", fd);
-}
 export async function excluirConta(fd: FormData) {
   await baixarOuExcluir("exclusao", fd);
+}
+
+/**
+ * Pagamento parcial ou total ("tudo" = o que falta).
+ * Admin grava na hora; operador gera um pedido para o admin aprovar.
+ * Quando a soma dos pagamentos chega ao total, a conta fica paga.
+ */
+export async function receberPagamento(_: Estado, fd: FormData): Promise<Estado> {
+  const u = await exigirUsuario();
+  const contaId = num(fd, "contaId");
+  const [c] = await db().select().from(contas).where(eq(contas.id, contaId)).limit(1);
+  if (!c || c.status !== "aberta") return { erro: "Só contas em aberto podem receber pagamento." };
+
+  const falta = c.totalCentavos - (await somaPaga(contaId));
+  if (falta <= 0) return { erro: "Esta conta já está totalmente paga." };
+  const valor = txt(fd, "modo") === "tudo" ? falta : paraCentavos(txt(fd, "valor"));
+  if (!valor) return { erro: "Informe o valor recebido." };
+  if (valor > falta) return { erro: `O valor não pode passar do que falta (${reais(falta)}).` };
+
+  const pagoEm = txt(fd, "pagoEm");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(pagoEm)) return { erro: "Informe a data do recebimento." };
+  if (pagoEm > hoje()) return { erro: "A data do recebimento não pode ser no futuro." };
+
+  if (u.papel === "admin") {
+    await db().batch([
+      db().insert(pagamentos).values({ contaId, valorCentavos: valor, pagoEm, lancadoPor: u.id }),
+      quitarSePago(contaId, u.id, new Date()),
+    ]);
+  } else {
+    try {
+      await db().insert(solicitacoes).values({ contaId, tipo: "pagamento", valorCentavos: valor, pagoEm, solicitadoPor: u.id });
+    } catch (e) {
+      if (duplicado(e)) return { erro: "Esta conta já tem um pedido aguardando o admin." };
+      throw e;
+    }
+  }
+  atualizarTelas();
+  redirect(`/contas/${contaId}`);
 }
 
 /** Operador pode desistir do próprio pedido; admin pode cancelar qualquer um. */
@@ -257,7 +319,15 @@ export async function decidirPedido(fd: FormData) {
     .limit(1);
   if (s) {
     const [c] = await db().select().from(contas).where(eq(contas.id, s.contaId)).limit(1);
-    const podeAplicar = aprovar && c?.status === "aberta";
+    const falta = c ? c.totalCentavos - (await somaPaga(s.contaId)) : 0;
+    // não aplica o que ficou inválido desde o pedido (ex.: valor maior do que falta agora)
+    const valido =
+      s.tipo === "pagamento"
+        ? !!s.valorCentavos && !!s.pagoEm && s.valorCentavos <= falta
+        : s.tipo === "edicao"
+          ? !!s.dados && totalDe(s.dados) >= (c ? c.totalCentavos - falta : 0)
+          : true;
+    const podeAplicar = aprovar && c?.status === "aberta" && valido;
     const agora = new Date();
     const marcar = db()
       .update(solicitacoes)
@@ -267,7 +337,20 @@ export async function decidirPedido(fd: FormData) {
 
     // aplica a mudança e marca o pedido juntos (tudo ou nada)
     if (podeAplicar && tipo === "edicao" && s.dados) {
-      await db().batch([marcar, ...comandosEdicao(s.contaId, s.dados)]);
+      await db().batch([marcar, ...comandosEdicao(s.contaId, s.dados, u.id)]);
+    } else if (podeAplicar && tipo === "pagamento" && s.valorCentavos && s.pagoEm) {
+      await db().batch([
+        marcar,
+        db().insert(pagamentos).values({ contaId: s.contaId, valorCentavos: s.valorCentavos, pagoEm: s.pagoEm, lancadoPor: s.solicitadoPor }),
+        quitarSePago(s.contaId, u.id, agora),
+      ]);
+    } else if (podeAplicar && tipo === "baixa" && falta > 0) {
+      // pedido de baixa antigo: registra o que faltava como pagamento e quita
+      await db().batch([
+        marcar,
+        db().insert(pagamentos).values({ contaId: s.contaId, valorCentavos: falta, pagoEm: hoje(), lancadoPor: s.solicitadoPor }),
+        quitarSePago(s.contaId, u.id, agora),
+      ]);
     } else if (podeAplicar && (tipo === "baixa" || tipo === "exclusao")) {
       await db().batch([
         marcar,
