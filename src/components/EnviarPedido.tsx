@@ -10,6 +10,9 @@ export type DadosPedido = {
   vencimento: string; // "31/12/2026"
   itens: { qtd: number; codigo: string; nome: string; subtotal: string }[];
   total: string;
+  /** pagamento parcial (só quando já teve pagamento e a conta está em aberto) */
+  pago?: string | null;
+  falta?: string | null;
   observacao: string | null;
   lancadoPor: string;
 };
@@ -95,6 +98,14 @@ async function gerarImagem(p: DadosPedido): Promise<Blob> {
     y += 70;
     texto("TOTAL", M, y, fonte(700, 44));
     texto(p.total, L - M, y, fonte(700, 52), "#18181b", "right");
+    if (p.pago && p.falta) {
+      y += 52;
+      texto("Já pago", M, y, fonte(400, 32), "#3f3f46");
+      texto(p.pago, L - M, y, fonte(600, 32), "#3f3f46", "right");
+      y += 50;
+      texto("FALTA", M, y, fonte(700, 40), "#b42318");
+      texto(p.falta, L - M, y, fonte(700, 44), "#b42318", "right");
+    }
 
     // fiado / vencimento
     y += 40;
@@ -157,7 +168,10 @@ async function gerarPdf(p: DadosPedido): Promise<Blob> {
     startY: 31,
     head: [["Qtd", "Cód.", "Tinta", "Valor"]],
     body: p.itens.map((i) => [String(i.qtd), i.codigo, i.nome, i.subtotal]),
-    foot: [["", "", "TOTAL", p.total]],
+    foot: [
+      ["", "", "TOTAL", p.total],
+      ...(p.pago && p.falta ? [["", "", "Já pago", p.pago], ["", "", "FALTA", p.falta]] : []),
+    ],
     styles: { fontSize: 10, cellPadding: 2.5 },
     headStyles: { fillColor: [29, 78, 216] },
     footStyles: { fillColor: [244, 244, 245], textColor: 20, fontStyle: "bold" },
