@@ -59,6 +59,10 @@ input, select, textarea { font-size: 16px !important; }
 .etiqueta.baixa { background: var(--verde-claro); color: var(--verde); }
 .etiqueta.edicao { background: var(--azul-claro); color: var(--azul); }
 .etiqueta.exclusao { background: var(--vermelho-claro); color: var(--vermelho); }
+.etiqueta.pagamento { background: var(--verde-claro); color: var(--verde); }
+.etiqueta.parcial { background: var(--laranja-claro); color: var(--laranja); border: 1px solid var(--laranja-borda); }
+.barra { height: 8px; background: #f4f4f5; border-radius: 4px; overflow: hidden; }
+.barra > div { height: 100%; background: var(--azul); }
 
 .aviso { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: var(--laranja-claro); border: 1px solid var(--laranja-borda); color: #93370d; }
 .aviso.info { background: var(--azul-claro); border-color: #c7d7fe; color: #1e3a8a; }

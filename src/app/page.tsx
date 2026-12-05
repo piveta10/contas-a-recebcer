@@ -7,7 +7,7 @@ import { IcBusca, IcMais } from "@/components/Icones";
 
 export const dynamic = "force-dynamic";
 
-const NOME_PEDIDO = { baixa: "Baixa pendente", exclusao: "Exclusão pendente", edicao: "Edição pendente" };
+const NOME_PEDIDO = { baixa: "Baixa pendente", exclusao: "Exclusão pendente", edicao: "Edição pendente", pagamento: "Pagamento pendente" };
 
 function Item({ c, h }: { c: ContaLista; h: string }) {
   const s = situacao(c.vencimento, h);
@@ -16,10 +16,11 @@ function Item({ c, h }: { c: ContaLista; h: string }) {
       <div className="min0">
         <div className="nome">{c.clienteNome}</div>
         <div className="sub">nº {c.id} · {resumoItens(c)}</div>
+        {c.pagoCentavos > 0 && <span className="etiqueta parcial">PARCIAL · de {reais(c.totalCentavos)}</span>}{" "}
         {c.pendente && <span className="etiqueta pendente">{NOME_PEDIDO[c.pendente]}</span>}
       </div>
       <div className="dir">
-        <div className="valor">{reais(c.totalCentavos)}</div>
+        <div className="valor">{reais(c.saldoCentavos)}</div>
         <div className={`sub ${s.grupo === "vencida" ? "vencida-txt" : s.grupo === "hoje" ? "hoje-txt" : ""}`}>
           {dataBR(c.vencimento, true)} · {s.texto}
         </div>
@@ -32,7 +33,7 @@ export default async function Inicio() {
   const u = await exigirUsuario();
   const h = hoje();
   const lista = await listarContas({ status: "aberta" });
-  const total = lista.reduce((s, c) => s + c.totalCentavos, 0);
+  const total = lista.reduce((s, c) => s + c.saldoCentavos, 0); // só o que falta receber
   const grupos = {
     vencida: lista.filter((c) => situacao(c.vencimento, h).grupo === "vencida"),
     hoje: lista.filter((c) => situacao(c.vencimento, h).grupo === "hoje"),
