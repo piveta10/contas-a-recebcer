@@ -8,7 +8,7 @@ import { BotaoEnviar } from "@/components/FormAcao";
 
 export const dynamic = "force-dynamic";
 
-const TIPO = { baixa: "BAIXA", exclusao: "EXCLUSÃO", edicao: "EDIÇÃO" };
+const TIPO = { baixa: "BAIXA", exclusao: "EXCLUSÃO", edicao: "EDIÇÃO", pagamento: "PAGAMENTO" };
 
 export default async function Pendencias() {
   const u = await exigirAdmin();
@@ -41,6 +41,15 @@ export default async function Pendencias() {
                   {novoTotal !== p.totalCentavos && <div>Total: <s className="dica">{reais(p.totalCentavos)}</s> → <b>{reais(novoTotal)}</b></div>}
                   <div className="dica">Antes: {p.itensAtuais.map(txt).join(", ")}</div>
                   <div>Depois: {d.itens.map(txt).join(", ")}</div>
+                </div>
+              )}
+              {p.s.tipo === "pagamento" && p.s.valorCentavos && (
+                <div style={{ fontSize: 13, background: "#f4f4f5", borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div>Recebido: <b>{reais(p.s.valorCentavos)}</b>{p.s.pagoEm ? ` em ${dataBR(p.s.pagoEm)}` : ""}</div>
+                  <div className="dica">
+                    Falta hoje {reais(p.totalCentavos - p.pagoCentavos)}
+                    {p.s.valorCentavos >= p.totalCentavos - p.pagoCentavos ? " · quita a conta" : ` · depois falta ${reais(p.totalCentavos - p.pagoCentavos - p.s.valorCentavos)}`}
+                  </div>
                 </div>
               )}
               {p.s.motivo && <div className="dica">Motivo: “{p.s.motivo}”</div>}
