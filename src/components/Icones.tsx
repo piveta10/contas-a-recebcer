@@ -14,6 +14,8 @@ const base = (size = 22) => ({
 
 export const IcMenu = ({ size }: P) => <svg {...base(size)}><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
 export const IcVoltar = ({ size }: P) => <svg {...base(size)}><path d="M15 5l-7 7 7 7" /></svg>;
+export const IcAvancar = ({ size }: P) => <svg {...base(size)}><path d="M9 5l7 7-7 7" /></svg>;
+export const IcFabrica = ({ size }: P) => <svg {...base(size)}><path d="M3 21V10l6 4v-4l6 4V4h6v17z" /><path d="M8 17h.01M13 17h.01M17 17h.01" /></svg>;
 export const IcBusca = ({ size }: P) => <svg {...base(size)}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>;
 export const IcMais = ({ size }: P) => <svg {...base(size)}><path d="M12 5v14M5 12h14" /></svg>;
 export const IcCasa = ({ size }: P) => <svg {...base(size)}><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>;

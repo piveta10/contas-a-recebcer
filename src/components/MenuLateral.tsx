@@ -4,20 +4,17 @@ import Link from "next/link";
 import { useState } from "react";
 import { sair } from "@/lib/actions";
 import {
-  IcCasa, IcCheck, IcCifrao, IcChave, IcDoc, IcDownload, IcLista, IcMenu, IcPessoa, IcPessoas, IcRelogio, IcSair,
+  IcCasa, IcCifrao, IcChave, IcDoc, IcDownload, IcFabrica, IcLista, IcMenu, IcPessoa, IcPessoas, IcSair,
 } from "./Icones";
 
-export function MenuLateral({ nome, admin, pendencias }: { nome: string; admin: boolean; pendencias: number }) {
+export function MenuLateral({ nome, admin }: { nome: string; admin: boolean }) {
   const [aberto, setAberto] = useState(false);
   const fechar = () => setAberto(false);
 
   return (
     <>
-      <button className="icone-btn" aria-label="Abrir menu" onClick={() => setAberto(true)} style={{ position: "relative" }}>
+      <button className="icone-btn" aria-label="Abrir menu" onClick={() => setAberto(true)}>
         <IcMenu size={24} />
-        {admin && pendencias > 0 && (
-          <span aria-hidden style={{ position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 5, background: "var(--vermelho)" }} />
-        )}
       </button>
       {aberto && (
         <div className="menu-fundo" onClick={fechar}>
@@ -29,14 +26,10 @@ export function MenuLateral({ nome, admin, pendencias }: { nome: string; admin: 
             <Link href="/" onClick={fechar}><IcCasa size={20} />Início</Link>
             <Link href="/clientes" onClick={fechar}><IcPessoa size={20} />Clientes</Link>
             <Link href="/relatorio" onClick={fechar}><IcDoc size={20} />Relatórios / Pesquisar</Link>
-            <Link href="/relatorio?status=paga" onClick={fechar}><IcCheck size={20} />Contas pagas</Link>
             {admin && (
               <>
                 <div className="secao">ADMIN</div>
-                <Link href="/pendencias" onClick={fechar}>
-                  <IcRelogio size={20} />Pendências
-                  {pendencias > 0 && <span className="badge">{pendencias}</span>}
-                </Link>
+                <Link href="/fabrica" onClick={fechar}><IcFabrica size={20} />Pedidos da fábrica</Link>
                 <Link href="/lucro" onClick={fechar}><IcCifrao size={20} />Lucro</Link>
                 <Link href="/tintas" onClick={fechar}><IcLista size={20} />Tintas (valor e custo)</Link>
                 <Link href="/usuarios" onClick={fechar}><IcPessoas size={20} />Usuários</Link>

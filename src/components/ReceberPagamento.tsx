@@ -106,7 +106,7 @@ export function ReceberPagamento({
               </div>
 
               <BotaoEnviar className="btn largo">{confirmar}</BotaoEnviar>
-              {!admin && <p className="dica" style={{ margin: 0 }}>Vai para o admin aprovar em Pendências.</p>}
+              {!admin && <p className="dica" style={{ margin: 0 }}>Vai para o admin aprovar.</p>}
             </FormAcao>
           </div>
         </div>

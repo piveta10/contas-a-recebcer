@@ -58,7 +58,7 @@ export default async function DetalheConta({
             <div style={{ flex: 1 }}>
               <b>{PEDIDO[c.pendente.s.tipo]}</b>
               {c.pendente.s.tipo === "pagamento" && c.pendente.s.valorCentavos ? ` de ${reais(c.pendente.s.valorCentavos)}${c.pendente.s.pagoEm ? ` (recebido em ${dataBR(c.pendente.s.pagoEm)})` : ""}` : ""} · pedido por {c.pendente.por} em {dataHoraBR(c.pendente.s.solicitadoEm)}.
-              {admin ? " Resolva em Pendências." : " Aguardando o admin."}
+              {admin ? <> <Link href="/pendencias" style={{ color: "inherit", fontWeight: 600 }}>Abrir para aprovar</Link></> : " Aguardando o admin."}
               {c.pendente.s.motivo && <div>Motivo: {c.pendente.s.motivo}</div>}
               {(admin || c.pendente.s.solicitadoPor === u.id) && (
                 <form action={cancelarPedido} style={{ marginTop: 6 }}>

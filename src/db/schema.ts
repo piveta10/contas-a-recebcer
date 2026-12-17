@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, boolean, timestamp, date, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, boolean, timestamp, date, jsonb, numeric } from "drizzle-orm/pg-core";
 
 // Espelha db/schema.sql (a estrutura real é criada por esse arquivo no Neon)
 
@@ -101,4 +101,19 @@ export const pagamentos = pgTable("pagamentos", {
   pagoEm: date("pago_em", { mode: "string" }).notNull(),
   lancadoPor: integer("lancado_por").notNull(),
   lancadoEm: timestamp("lancado_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Pedidos feitos na fábrica (só admin). A comissão do vendedor é descontada do lucro. */
+export const pedidosFabrica = pgTable("pedidos_fabrica", {
+  id: serial("id").primaryKey(),
+  data: date("data", { mode: "string" }).notNull(),
+  valorCentavos: integer("valor_centavos").notNull(),
+  /** percentual usado no dia do lançamento: mudar o padrão depois não altera pedidos antigos */
+  comissaoPct: numeric("comissao_pct", { precision: 5, scale: 2 }).notNull(),
+  comissaoCentavos: integer("comissao_centavos").notNull(),
+  criadoPor: integer("criado_por").notNull(),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  /** excluir nunca apaga: o pedido excluído fica com estes campos preenchidos */
+  canceladoPor: integer("cancelado_por"),
+  canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
 });

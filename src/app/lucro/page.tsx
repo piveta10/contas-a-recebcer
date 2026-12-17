@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { exigirAdmin } from "@/lib/auth";
 import { calcularLucro, type BaseLucro } from "@/lib/consultas";
-import { dataBR, hoje, porcento, reais } from "@/lib/format";
+import { dataBR, hoje, MESES, porcento, reais } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { PdfBotoes } from "@/components/PdfBotoes";
 
 export const dynamic = "force-dynamic";
 
-const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const dataValida = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined);
 
 export default async function Lucro({
@@ -68,7 +67,8 @@ export default async function Lucro({
         <div className="resumo" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
           <small>{rotuloPeriodo} · {r.pedidos} pedido{r.pedidos === 1 ? "" : "s"}</small>
           <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#d4d4d8" }}>Vendas</span><b>{reais(r.vendas)}</b></div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#d4d4d8" }}>Custo</span><b>{reais(r.custo)}</b></div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#d4d4d8" }}>Custo</span><b>− {reais(r.custo)}</b></div>
+          <div style={{ display: "flex", justifyContent: "space-between", color: "#fde68a" }}><span>Comissão do vendedor</span><b>− {reais(r.comissao)}</b></div>
           <div style={{ height: 1, background: "#3f3f46" }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <span style={{ color: "#86efac" }}>Lucro</span>
@@ -84,7 +84,7 @@ export default async function Lucro({
           </div>
         )}
 
-        <div className="grupo">LUCRO POR TINTA</div>
+        <div className="grupo">LUCRO POR TINTA (antes da comissão)</div>
         <div className="card" style={{ padding: 0, overflowX: "auto" }}>
           <table className="tabela">
             <thead><tr><th>Tinta</th><th className="num">Qtd</th><th className="num">Lucro</th></tr></thead>
@@ -105,11 +105,15 @@ export default async function Lucro({
       <footer className="rodape">
         <PdfBotoes
           titulo={`Lucro – ${rotuloPeriodo}`}
-          filtros={`${base === "vendido" ? "Vendido (pedidos lançados)" : "Recebido (pagamentos no período)"} · Vendas ${reais(r.vendas)} · Custo ${reais(r.custo)} · Margem ${porcento(margem)}${r.semCustoItens ? ` · ${r.semCustoItens} item(ns) sem custo fora do cálculo` : ""}`}
+          filtros={`${base === "vendido" ? "Vendido (pedidos lançados)" : "Recebido (pagamentos no período)"} · Vendas ${reais(r.vendas)} · Custo ${reais(r.custo)} · Comissão do vendedor ${reais(r.comissao)} · Margem ${porcento(margem)}${r.semCustoItens ? ` · ${r.semCustoItens} item(ns) sem custo fora do cálculo` : ""}`}
           cabecalho={["Código", "Tinta", "Qtd", "Lucro"]}
           direita={[2, 3]}
           linhas={r.porTinta.map((t) => [t.codigo, t.nome, t.qtd.toLocaleString("pt-BR"), reais(t.lucro)])}
-          rodape={["", "LUCRO TOTAL", "", reais(r.lucro)]}
+          rodape={[
+            ["", "Lucro das tintas", "", reais(r.vendas - r.custo)],
+            ["", "Comissão do vendedor", "", `- ${reais(r.comissao)}`],
+            ["", "LUCRO TOTAL", "", reais(r.lucro)],
+          ]}
           emitidoPor={u.nome}
           prefixoArquivo="lucro"
         />

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { exigirUsuario } from "@/lib/auth";
-import { listarContas, type ContaLista } from "@/lib/consultas";
+import { contarPendencias, listarContas, type ContaLista } from "@/lib/consultas";
 import { dataBR, hoje, reais, resumoItens, situacao } from "@/lib/format";
 import { Topo } from "@/components/Topo";
-import { IcBusca, IcMais } from "@/components/Icones";
+import { IcAvancar, IcBusca, IcMais, IcRelogio } from "@/components/Icones";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,10 @@ function Item({ c, h }: { c: ContaLista; h: string }) {
 export default async function Inicio() {
   const u = await exigirUsuario();
   const h = hoje();
-  const lista = await listarContas({ status: "aberta" });
+  const [lista, pendencias] = await Promise.all([
+    listarContas({ status: "aberta" }),
+    u.papel === "admin" ? contarPendencias() : 0, // pedidos do operador esperando o admin
+  ]);
   const total = lista.reduce((s, c) => s + c.saldoCentavos, 0); // só o que falta receber
   const grupos = {
     vencida: lista.filter((c) => situacao(c.vencimento, h).grupo === "vencida"),
@@ -48,6 +51,13 @@ export default async function Inicio() {
         direita={<Link href="/relatorio" className="icone-btn" aria-label="Pesquisar"><IcBusca /></Link>}
       />
       <div className="conteudo">
+        {pendencias > 0 && (
+          <Link href="/pendencias" className="aviso" style={{ alignItems: "center", minHeight: 52, fontSize: 15, fontWeight: 600, textDecoration: "none" }}>
+            <IcRelogio />
+            <span style={{ flex: 1 }}>{pendencias} pedido{pendencias === 1 ? "" : "s"} do operador para aprovar</span>
+            <IcAvancar size={20} />
+          </Link>
+        )}
         <div className="resumo">
           <div>
             <small>Total a receber</small>

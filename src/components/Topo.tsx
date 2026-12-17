@@ -1,12 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Usuario } from "@/lib/auth";
-import { contarPendencias } from "@/lib/consultas";
 import { IcVoltar } from "./Icones";
 import { MenuLateral } from "./MenuLateral";
 
 /** Cabeçalho: menu (☰) na tela inicial ou botão voltar nas demais. */
-export async function Topo({
+export function Topo({
   titulo,
   usuario,
   voltar,
@@ -17,7 +16,6 @@ export async function Topo({
   voltar?: string;
   direita?: ReactNode;
 }) {
-  const pend = usuario.papel === "admin" ? await contarPendencias() : 0;
   return (
     <header className="topo">
       {voltar ? (
@@ -25,7 +23,7 @@ export async function Topo({
           <IcVoltar />
         </Link>
       ) : (
-        <MenuLateral nome={usuario.nome} admin={usuario.papel === "admin"} pendencias={pend} />
+        <MenuLateral nome={usuario.nome} admin={usuario.papel === "admin"} />
       )}
       <h1 className={voltar ? undefined : "centro"}>{titulo}</h1>
       {direita ?? <span style={{ width: 44 }} />}

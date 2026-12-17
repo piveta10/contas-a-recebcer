@@ -18,7 +18,8 @@ export function PdfBotoes({
   filtros: string;
   cabecalho: string[];
   linhas: string[][];
-  rodape: string[];
+  /** uma linha de total, ou várias */
+  rodape: string[] | string[][];
   /** índices das colunas alinhadas à direita (valores) */
   direita?: number[];
   emitidoPor: string;
@@ -36,13 +37,16 @@ export function PdfBotoes({
     doc.text(titulo, 14, 16);
     doc.setFontSize(9);
     doc.setTextColor(90);
-    doc.text(filtros, 14, 22);
-    doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")} por ${emitidoPor}`, 14, 27);
+    const linhasFiltro: string[] = doc.splitTextToSize(filtros, 182); // quebra se não couber na página
+    const y = 22 + linhasFiltro.length * 5;
+    doc.text(linhasFiltro, 14, 22, { lineHeightFactor: 1.5 });
+    doc.text(`Emitido em ${new Date().toLocaleString("pt-BR")} por ${emitidoPor}`, 14, y);
     autoTable(doc, {
-      startY: 32,
+      startY: y + 5,
       head: [cabecalho],
       body: linhas,
-      foot: [rodape],
+      foot: Array.isArray(rodape[0]) ? (rodape as string[][]) : [rodape as string[]],
+      showFoot: Array.isArray(rodape[0]) ? "lastPage" : "everyPage",
       styles: { fontSize: 9, cellPadding: 2 },
       headStyles: { fillColor: [29, 78, 216] },
       footStyles: { fillColor: [244, 244, 245], textColor: 20, fontStyle: "bold" },

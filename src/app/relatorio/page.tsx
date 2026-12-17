@@ -4,6 +4,7 @@ import { listarContas, type FiltroStatus } from "@/lib/consultas";
 import { dataBR, hoje, itemTexto, reais, resumoItens, situacao } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { PdfBotoes } from "@/components/PdfBotoes";
+import { RelatorioFabrica } from "@/components/RelatorioFabrica";
 
 export const dynamic = "force-dynamic";
 
@@ -24,11 +25,41 @@ export default async function Relatorio({
 }) {
   const u = await exigirUsuario();
   const sp = await searchParams;
+  const fabrica = u.papel === "admin" && sp.status === "fabrica"; // opção só do admin
   const status = (STATUS.find((s) => s.v === sp.status)?.v ?? "aberta") as FiltroStatus;
   const cliente = sp.cliente?.trim() ?? "";
   const de = dataValida(sp.de);
   const ate = dataValida(sp.ate);
   const h = hoje();
+
+  const qs = (st: FiltroStatus | "fabrica") => {
+    const p = new URLSearchParams();
+    p.set("status", st);
+    if (cliente) p.set("cliente", cliente);
+    if (de) p.set("de", de);
+    if (ate) p.set("ate", ate);
+    return `/relatorio?${p}`;
+  };
+  const opcoes: { v: FiltroStatus | "fabrica"; rotulo: string }[] = u.papel === "admin" ? [...STATUS, { v: "fabrica", rotulo: "Fábrica" }] : STATUS;
+  const escolhida = fabrica ? "fabrica" : status;
+  const chips = (
+    <div className="chips" role="tablist" aria-label="Situação">
+      {opcoes.map((s) => (
+        <Link key={s.v} href={qs(s.v)} className={`chip${s.v === escolhida ? " ativo" : ""}`} role="tab" aria-selected={s.v === escolhida}>
+          {s.rotulo}
+        </Link>
+      ))}
+    </div>
+  );
+
+  if (fabrica) {
+    return (
+      <main className="tela">
+        <Topo titulo="Relatório" usuario={u} voltar="/" />
+        <RelatorioFabrica usuario={u} de={de} ate={ate} chips={chips} />
+      </main>
+    );
+  }
 
   const lista = await listarContas({ status, cliente, de, ate });
   // em aberto: só o que falta receber (descontando pagamentos parciais)
@@ -50,26 +81,11 @@ export default async function Relatorio({
     .filter(Boolean)
     .join(" · ");
 
-  const qs = (st: FiltroStatus) => {
-    const p = new URLSearchParams();
-    p.set("status", st);
-    if (cliente) p.set("cliente", cliente);
-    if (de) p.set("de", de);
-    if (ate) p.set("ate", ate);
-    return `/relatorio?${p}`;
-  };
-
   return (
     <main className="tela">
       <Topo titulo="Relatório" usuario={u} voltar="/" />
       <div className="conteudo">
-        <div className="chips" role="tablist" aria-label="Situação">
-          {STATUS.map((s) => (
-            <Link key={s.v} href={qs(s.v)} className={`chip${s.v === status ? " ativo" : ""}`} role="tab" aria-selected={s.v === status}>
-              {s.rotulo}
-            </Link>
-          ))}
-        </div>
+        {chips}
         <form style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <input type="hidden" name="status" value={status} />
           <input name="cliente" type="search" defaultValue={cliente} className="input" placeholder="Pesquisar cliente" aria-label="Pesquisar cliente" />

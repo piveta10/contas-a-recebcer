@@ -1,6 +1,6 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ilike, inArray, lt, lte, ne, sql, type SQL } from "drizzle-orm";
-import { db, contas, contaItens, clientes, pagamentos, solicitacoes, tintas, usuarios } from "@/db";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
+import { db, contas, contaItens, clientes, pagamentos, pedidosFabrica, solicitacoes, tintas, usuarios } from "@/db";
 import { hoje } from "./format";
 
 /** Soma paga por conta (pagamentos parciais) */
@@ -251,17 +251,38 @@ export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
     t.lucro += venda - c;
     porTinta.set(l.codigo, t);
   }
+  // comissão dos pedidos da fábrica: conta pela data do pedido, nas duas bases
+  const { comissao } = await listarPedidosFabrica({ de, ate });
   vendas = Math.round(vendas);
   custo = Math.round(custo);
   return {
     pedidos: ids.length,
     vendas,
     custo,
-    lucro: vendas - custo,
+    comissao,
+    lucro: vendas - custo - comissao,
     semCustoValor: Math.round(semCustoValor),
     semCustoItens,
     porTinta: [...porTinta.values()]
       .map((t) => ({ ...t, qtd: Math.round(t.qtd * 10) / 10, lucro: Math.round(t.lucro) }))
       .sort((a, b) => b.lucro - a.lucro),
+  };
+}
+
+/** Pedidos da fábrica não excluídos, por data do pedido, com os totais (só admin). */
+export async function listarPedidosFabrica(f: { de?: string; ate?: string; antesDe?: string }) {
+  const conds: SQL[] = [isNull(pedidosFabrica.canceladoEm)];
+  if (f.de) conds.push(gte(pedidosFabrica.data, f.de));
+  if (f.ate) conds.push(lte(pedidosFabrica.data, f.ate));
+  if (f.antesDe) conds.push(lt(pedidosFabrica.data, f.antesDe));
+  const lista = await db()
+    .select()
+    .from(pedidosFabrica)
+    .where(and(...conds))
+    .orderBy(desc(pedidosFabrica.data), desc(pedidosFabrica.id));
+  return {
+    lista,
+    valor: lista.reduce((s, p) => s + p.valorCentavos, 0),
+    comissao: lista.reduce((s, p) => s + p.comissaoCentavos, 0),
   };
 }

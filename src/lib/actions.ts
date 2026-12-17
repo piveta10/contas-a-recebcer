@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   contaItens,
   contas,
   pagamentos,
+  pedidosFabrica,
   solicitacoes,
   tintas,
   usuarios,
@@ -17,7 +18,7 @@ import {
   type TipoSolicitacao,
 } from "@/db";
 import { criarSessao, encerrarSessao, exigirAdmin, exigirUsuario } from "./auth";
-import { hoje, paraCentavos, reais } from "./format";
+import { COMISSAO_PCT, comissaoDe, hoje, paraCentavos, paraCentavosMilhar, reais } from "./format";
 
 export type Estado = { erro?: string; ok?: string } | undefined;
 
@@ -447,6 +448,39 @@ export async function alternarTinta(fd: FormData) {
   const id = num(fd, "id");
   const [t] = await db().select().from(tintas).where(eq(tintas.id, id)).limit(1);
   if (t) await db().update(tintas).set({ ativa: !t.ativa }).where(eq(tintas.id, id));
+  atualizarTelas();
+}
+
+// ---------------------------------------------------------------- pedidos da fábrica (admin)
+
+/** Só data e valor. A comissão é calculada aqui e guardada no pedido. */
+export async function salvarPedidoFabrica(_: Estado, fd: FormData): Promise<Estado> {
+  const u = await exigirAdmin();
+  const data = txt(fd, "data");
+  const valor = paraCentavosMilhar(txt(fd, "valor"));
+  const d = new Date(data + "T12:00:00Z");
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data) return { erro: "Informe a data do pedido." };
+  if (data > hoje()) return { erro: "A data do pedido não pode ser no futuro." };
+  if (!valor) return { erro: "Informe o valor do pedido." };
+  if (valor > 2_000_000_000) return { erro: "Valor alto demais. Confira os números." };
+  await db().insert(pedidosFabrica).values({
+    data,
+    valorCentavos: valor,
+    comissaoPct: String(COMISSAO_PCT),
+    comissaoCentavos: comissaoDe(valor),
+    criadoPor: u.id,
+  });
+  atualizarTelas();
+  redirect(`/fabrica?mes=${data.slice(0, 7)}`);
+}
+
+/** Excluir não apaga: marca como cancelado e sai das somas e do lucro. */
+export async function excluirPedidoFabrica(fd: FormData) {
+  const u = await exigirAdmin();
+  await db()
+    .update(pedidosFabrica)
+    .set({ canceladoPor: u.id, canceladoEm: new Date() })
+    .where(and(eq(pedidosFabrica.id, num(fd, "id")), isNull(pedidosFabrica.canceladoEm)));
   atualizarTelas();
 }
 

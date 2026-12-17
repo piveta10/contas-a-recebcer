@@ -14,6 +14,16 @@ export function paraCentavos(txt: string): number | null {
   return Math.round(n * 100);
 }
 
+/** Igual a paraCentavos, mas entende ponto de milhar sem vírgula: "10.000" = dez mil (não R$ 10,00) */
+export const paraCentavosMilhar = (txt: string) =>
+  paraCentavos(/^\s*(R\$)?\s*\d{1,3}(\.\d{3})+\s*$/.test(txt) ? txt.replace(/\./g, "") : txt);
+
+/** Comissão do vendedor sobre o pedido da fábrica (%). Vale para os próximos pedidos. */
+export const COMISSAO_PCT = 5;
+export const comissaoDe = (valorCentavos: number) => Math.round((valorCentavos * COMISSAO_PCT) / 100);
+
+export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
 export const centavosParaTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
 /** Data de hoje em São Paulo, formato AAAA-MM-DD */
