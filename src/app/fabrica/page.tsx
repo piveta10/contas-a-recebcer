@@ -1,18 +1,12 @@
 import Link from "next/link";
 import { exigirAdmin } from "@/lib/auth";
 import { listarPedidosFabrica } from "@/lib/consultas";
-import { hoje, MESES, porcento, reais } from "@/lib/format";
+import { hoje, MESES, porcento, reais, somarMes } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { ItemFabrica } from "@/components/ItemFabrica";
 import { IcAvancar, IcMais, IcVoltar } from "@/components/Icones";
 
 export const dynamic = "force-dynamic";
-
-/** "2026-12" + 1 -> "2027-01" */
-function somarMes(mes: string, n: number) {
-  const [a, m] = mes.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
-}
 
 export default async function PedidosFabrica({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const u = await exigirAdmin(); // operador volta para o início

@@ -21,6 +21,34 @@ export const comissaoDe = (valorCentavos: number) => Math.round((valorCentavos *
 
 export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
+/** "2026-12" + 1 -> "2027-01" */
+export function somarMes(mes: string, n: number): string {
+  const [a, m] = mes.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
+
+/** Acima disso num dia, a confirmação do km final vem com sinal de aviso */
+export const KM_AVISO = 500;
+export const kmBR = (km: number) => km.toLocaleString("pt-BR");
+export const litrosBR = (l: string | number | null) => Number(l ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+
+/** Km do painel: "52265", "52.265" ou "52265,3" -> 52265. Retorna null se inválido. */
+export function paraKm(txt: string): number | null {
+  let t = txt.trim().toLowerCase().replace(/\s|km/g, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, "");
+  if (!/^\d+([.,]\d+)?$/.test(t)) return null;
+  const n = Math.floor(Number(t.replace(",", ".")));
+  return n <= 9_999_999 ? n : null;
+}
+
+/** Litros da bomba: "20,35" ou "20.350" (a bomba mostra 3 casas) -> 20.35. Retorna null se inválido. */
+export function paraLitros(txt: string): number | null {
+  const t = txt.trim().toLowerCase().replace(/\s|l$/g, "").replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const n = Math.round(Number(t) * 1000) / 1000;
+  return n > 0 && n <= 1000 ? n : null;
+}
+
 export const centavosParaTexto = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 
 /** Data de hoje em São Paulo, formato AAAA-MM-DD */

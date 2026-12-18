@@ -18,7 +18,7 @@ export type Usuario = {
   id: number;
   nome: string;
   login: string;
-  papel: "admin" | "operador";
+  papel: "admin" | "operador" | "motorista";
   trocarSenha: boolean;
 };
 
@@ -56,11 +56,22 @@ export async function usuarioAtual(): Promise<Usuario | null> {
   }
 }
 
-/** Exige login. Se a senha precisa ser trocada, manda para /senha. */
+/** Exige login de admin ou operador. Senha pendente vai para /senha; o motorista só tem a tela dele. */
 export async function exigirUsuario(opts?: { permitirTrocaPendente?: boolean }): Promise<Usuario> {
   const u = await usuarioAtual();
   if (!u) redirect("/login");
   if (u.trocarSenha && !opts?.permitirTrocaPendente) redirect("/senha");
+  // com permitirTrocaPendente é só a tela de trocar a senha, que o motorista também usa
+  if (u.papel === "motorista" && !opts?.permitirTrocaPendente) redirect("/motorista");
+  return u;
+}
+
+/** Telas do motorista: entra o motorista e o admin (Menu › Dirigir). O operador não. */
+export async function exigirMotorista(): Promise<Usuario> {
+  const u = await usuarioAtual();
+  if (!u) redirect("/login");
+  if (u.trocarSenha) redirect("/senha");
+  if (u.papel === "operador") redirect("/");
   return u;
 }
 

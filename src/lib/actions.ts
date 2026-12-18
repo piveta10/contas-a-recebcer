@@ -491,7 +491,8 @@ export async function criarUsuario(_: Estado, fd: FormData): Promise<Estado> {
   const nome = txt(fd, "nome");
   const login = txt(fd, "login").toLowerCase();
   const senha = String(fd.get("senha") ?? "");
-  const papel = txt(fd, "papel") === "admin" ? "admin" : "operador";
+  const tipo = txt(fd, "papel");
+  const papel = tipo === "admin" || tipo === "motorista" ? tipo : "operador";
   if (!nome || !/^[a-z0-9._-]{3,30}$/.test(login)) return { erro: "Nome obrigatório; usuário com 3 a 30 letras/números, sem espaço." };
   if (senha.length < 6) return { erro: "Senha inicial com pelo menos 6 caracteres." };
   try {

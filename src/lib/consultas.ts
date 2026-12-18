@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
 import { db, contas, contaItens, clientes, pagamentos, pedidosFabrica, solicitacoes, tintas, usuarios } from "@/db";
 import { hoje } from "./format";
+import { custoOperacional } from "./veiculos";
 
 /** Soma paga por conta (pagamentos parciais) */
 async function somasPagas(ids: number[]) {
@@ -269,7 +270,8 @@ export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
     porTinta.set(l.codigo, t);
   }
   // comissão dos pedidos da fábrica: conta pela data do pedido, nas duas bases
-  const { comissao } = await listarPedidosFabrica({ de, ate });
+  // custo operacional (veículos): gastos dos dias finalizados, pela data do dia
+  const [{ comissao }, operacional] = await Promise.all([listarPedidosFabrica({ de, ate }), custoOperacional(de, ate)]);
   vendas = Math.round(vendas);
   custo = Math.round(custo);
   return {
@@ -277,7 +279,8 @@ export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
     vendas,
     custo,
     comissao,
-    lucro: vendas - custo - comissao,
+    operacional,
+    lucro: vendas - custo - comissao - operacional,
     semCustoValor: Math.round(semCustoValor),
     semCustoItens,
     porTinta: [...porTinta.values()]

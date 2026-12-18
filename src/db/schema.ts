@@ -7,7 +7,7 @@ export const usuarios = pgTable("usuarios", {
   nome: text("nome").notNull(),
   login: text("login").notNull().unique(),
   senhaHash: text("senha_hash").notNull(),
-  papel: text("papel").$type<"admin" | "operador">().notNull(),
+  papel: text("papel").$type<"admin" | "operador" | "motorista">().notNull(),
   ativo: boolean("ativo").notNull().default(true),
   trocarSenha: boolean("trocar_senha").notNull().default(false),
   criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
@@ -114,6 +114,41 @@ export const pedidosFabrica = pgTable("pedidos_fabrica", {
   criadoPor: integer("criado_por").notNull(),
   criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   /** excluir nunca apaga: o pedido excluído fica com estes campos preenchidos */
+  canceladoPor: integer("cancelado_por"),
+  canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
+});
+
+export const veiculos = pgTable("veiculos", {
+  id: serial("id").primaryKey(),
+  nome: text("nome").notNull(),
+  placa: text("placa").notNull().unique(),
+  ativo: boolean("ativo").notNull().default(true),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Cada dia de trabalho com um veículo. finalizadoEm vazio = em andamento. */
+export const jornadas = pgTable("jornadas", {
+  id: serial("id").primaryKey(),
+  veiculoId: integer("veiculo_id").notNull(),
+  usuarioId: integer("usuario_id").notNull(),
+  data: date("data", { mode: "string" }).notNull(),
+  kmInicial: integer("km_inicial").notNull(),
+  kmFinal: integer("km_final"),
+  iniciadoEm: timestamp("iniciado_em", { withTimezone: true }).notNull().defaultNow(),
+  finalizadoEm: timestamp("finalizado_em", { withTimezone: true }),
+  finalizadoPor: integer("finalizado_por"),
+});
+
+/** Abastecimentos e custos extras do dia. Excluir nunca apaga: preenche cancelado*. */
+export const veiculoGastos = pgTable("veiculo_gastos", {
+  id: serial("id").primaryKey(),
+  jornadaId: integer("jornada_id").notNull(),
+  tipo: text("tipo").$type<"abastecimento" | "extra">().notNull(),
+  km: integer("km"),
+  litros: numeric("litros", { precision: 8, scale: 3 }),
+  descricao: text("descricao"),
+  valorCentavos: integer("valor_centavos").notNull(),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   canceladoPor: integer("cancelado_por"),
   canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
 });

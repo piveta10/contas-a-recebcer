@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   nome          TEXT NOT NULL,
   login         TEXT NOT NULL UNIQUE,
   senha_hash    TEXT NOT NULL,
-  papel         TEXT NOT NULL CHECK (papel IN ('admin','operador')),
+  papel         TEXT NOT NULL CHECK (papel IN ('admin','operador','motorista')),
   ativo         BOOLEAN NOT NULL DEFAULT TRUE,
   trocar_senha  BOOLEAN NOT NULL DEFAULT FALSE,
   criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -101,6 +101,50 @@ CREATE TABLE IF NOT EXISTS pedidos_fabrica (
   cancelado_em      TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS pedidos_fabrica_data ON pedidos_fabrica (data);
+
+-- ---------- Veiculos, motorista e custo operacional ----------
+CREATE TABLE IF NOT EXISTS veiculos (
+  id         SERIAL PRIMARY KEY,
+  nome       TEXT NOT NULL,
+  placa      TEXT NOT NULL UNIQUE,
+  ativo      BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Cada dia de trabalho com um veículo (do km inicial ao km final)
+CREATE TABLE IF NOT EXISTS jornadas (
+  id             SERIAL PRIMARY KEY,
+  veiculo_id     INTEGER NOT NULL REFERENCES veiculos(id),
+  usuario_id     INTEGER NOT NULL REFERENCES usuarios(id),
+  data           DATE NOT NULL,                        -- dia em que começou
+  km_inicial     INTEGER NOT NULL CHECK (km_inicial >= 0),
+  km_final       INTEGER CHECK (km_final >= km_inicial),
+  iniciado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finalizado_em  TIMESTAMPTZ,                          -- vazio = em andamento
+  finalizado_por INTEGER REFERENCES usuarios(id),
+  CHECK ((finalizado_em IS NULL) = (km_final IS NULL))
+);
+CREATE INDEX IF NOT EXISTS jornadas_data ON jornadas (data);
+-- Um veículo só pode estar com uma pessoa, e uma pessoa só com um veículo, por vez
+CREATE UNIQUE INDEX IF NOT EXISTS jornada_aberta_veiculo ON jornadas (veiculo_id) WHERE finalizado_em IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS jornada_aberta_usuario ON jornadas (usuario_id) WHERE finalizado_em IS NULL;
+
+-- Abastecimentos e custos extras do dia
+CREATE TABLE IF NOT EXISTS veiculo_gastos (
+  id             SERIAL PRIMARY KEY,
+  jornada_id     INTEGER NOT NULL REFERENCES jornadas(id),
+  tipo           TEXT NOT NULL CHECK (tipo IN ('abastecimento','extra')),
+  km             INTEGER,                              -- só abastecimento
+  litros         NUMERIC(8,3),                         -- só abastecimento
+  descricao      TEXT,                                 -- só custo extra
+  valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  cancelado_por  INTEGER REFERENCES usuarios(id),      -- excluir nunca apaga: só preenche estes 2 campos
+  cancelado_em   TIMESTAMPTZ,
+  CHECK (tipo = 'extra' OR (km IS NOT NULL AND litros > 0)),
+  CHECK (tipo = 'abastecimento' OR descricao IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS veiculo_gastos_jornada ON veiculo_gastos (jornada_id);
 
 -- Usuario inicial: login "admin", senha "admin".
 -- No primeiro acesso o app obriga a trocar a senha.

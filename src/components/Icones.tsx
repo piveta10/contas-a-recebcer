@@ -32,3 +32,8 @@ export const IcLixo = ({ size }: P) => <svg {...base(size)}><path d="M4 7h16M10 
 export const IcCompartilhar = ({ size }: P) => <svg {...base(size)}><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4" /></svg>;
 export const IcX = ({ size }: P) => <svg {...base(size)}><path d="M6 6l12 12M18 6L6 18" /></svg>;
 export const IcCifrao = ({ size }: P) => <svg {...base(size)}><path d="M12 3v18M16.5 7.5C16 6 14.3 5 12 5c-2.8 0-4.5 1.4-4.5 3.3 0 4.4 9 2.6 9 7 0 2-1.8 3.7-4.5 3.7-2.4 0-4.2-1-4.8-2.8" /></svg>;
+export const IcCarro = ({ size }: P) => <svg {...base(size)}><path d="M3 16v-5l3-5h7v10M13 9h4l4 4v3h-2M9 16h6M3 16h2" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg>;
+export const IcVolante = ({ size }: P) => <svg {...base(size)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /><path d="M3.5 10.5l6 .8M20.5 10.5l-6 .8M12 14.5V21" /></svg>;
+export const IcBomba = ({ size }: P) => <svg {...base(size)}><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M8 7h4v4H8zM15 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3" /></svg>;
+export const IcFerramenta = ({ size }: P) => <svg {...base(size)}><path d="M14.5 6.5a4 4 0 0 1 5-5l-2.5 3 2 2 3-2.5a4 4 0 0 1-5 5L9 17a2.1 2.1 0 0 1-3-3z" /></svg>;
+export const IcAlerta = ({ size }: P) => <svg {...base(size)}><path d="M12 4L2.5 20h19zM12 10v4M12 17h.01" /></svg>;
