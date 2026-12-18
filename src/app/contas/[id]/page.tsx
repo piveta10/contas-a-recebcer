@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cancelarPedido, excluirConta } from "@/lib/actions";
 import { exigirUsuario } from "@/lib/auth";
-import { detalheConta } from "@/lib/consultas";
+import { detalheConta, temOutroAberto } from "@/lib/consultas";
 import { dataBR, dataDoInstante, dataHoraBR, hoje, porcento, reais, situacao } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { BotaoEnviar } from "@/components/FormAcao";
@@ -26,6 +26,8 @@ export default async function DetalheConta({
   const recemCriado = (await searchParams).novo === "1";
   const c = await detalheConta(id);
   if (!c) notFound();
+  // cliente com mais pedidos em aberto: volta para a lista dele; senão (ou pedido recém-criado), para o Início
+  const voltar = !recemCriado && (await temOutroAberto(c.clienteId, c.id)) ? `/clientes/${c.clienteId}` : "/";
 
   const admin = u.papel === "admin";
   const aberta = c.status === "aberta";
@@ -44,7 +46,7 @@ export default async function DetalheConta({
 
   return (
     <main className="tela">
-      <Topo titulo={`Pedido nº ${c.id}`} usuario={u} voltar="/" />
+      <Topo titulo={`Pedido nº ${c.id}`} usuario={u} voltar={voltar} />
       <div className="conteudo">
         {recemCriado && (
           <div className="aviso" style={{ background: "var(--verde-claro)", borderColor: "#abefc6", color: "var(--verde)" }}>

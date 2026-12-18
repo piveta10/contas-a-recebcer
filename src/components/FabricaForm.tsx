@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { salvarPedidoFabrica } from "@/lib/actions";
-import { COMISSAO_PCT, comissaoDe, paraCentavosMilhar, porcento, reais } from "@/lib/format";
+import { COMISSAO_PCT, comissaoDe, paraCentavos, porcento, reais } from "@/lib/format";
 import { BotaoEnviar } from "./FormAcao";
 
 /** Novo pedido da fábrica: só data e valor; a comissão aparece na hora. */
@@ -10,7 +10,7 @@ export function FabricaForm({ hoje }: { hoje: string }) {
   const [estado, acao] = useActionState(salvarPedidoFabrica, undefined);
   const [data, setData] = useState(hoje);
   const [valor, setValor] = useState("");
-  const v = paraCentavosMilhar(valor) ?? 0;
+  const v = paraCentavos(valor) ?? 0;
 
   return (
     <form action={acao} style={{ flex: 1, display: "flex", flexDirection: "column" }}>

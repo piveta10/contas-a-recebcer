@@ -4,19 +4,16 @@ const fmtMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "
 
 export const reais = (centavos: number) => fmtMoeda.format(centavos / 100);
 
-/** "129,50" ou "129.50" ou "1.234,50" -> 12950 centavos. Retorna null se inválido. */
+/** "129,50", "129.50", "1.234,50" ou "1.500" (ponto de milhar = mil e quinhentos) -> centavos. Retorna null se inválido. */
 export function paraCentavos(txt: string): number | null {
   const limpo = txt.trim().replace(/\s|R\$/g, "");
   if (!limpo) return null;
-  const normal = limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
+  const milhar = /^[1-9]\d{0,2}(\.\d{3})+$/.test(limpo); // "1.500" não é R$ 1,50
+  const normal = limpo.includes(",") || milhar ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
   const n = Number(normal);
   if (!Number.isFinite(n) || n < 0) return null;
   return Math.round(n * 100);
 }
-
-/** Igual a paraCentavos, mas entende ponto de milhar sem vírgula: "10.000" = dez mil (não R$ 10,00) */
-export const paraCentavosMilhar = (txt: string) =>
-  paraCentavos(/^\s*(R\$)?\s*\d{1,3}(\.\d{3})+\s*$/.test(txt) ? txt.replace(/\./g, "") : txt);
 
 /** Comissão do vendedor sobre o pedido da fábrica (%). Vale para os próximos pedidos. */
 export const COMISSAO_PCT = 5;

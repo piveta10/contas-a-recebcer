@@ -18,7 +18,7 @@ import {
   type TipoSolicitacao,
 } from "@/db";
 import { criarSessao, encerrarSessao, exigirAdmin, exigirUsuario } from "./auth";
-import { COMISSAO_PCT, comissaoDe, hoje, paraCentavos, paraCentavosMilhar, reais } from "./format";
+import { COMISSAO_PCT, comissaoDe, hoje, paraCentavos, reais } from "./format";
 
 export type Estado = { erro?: string; ok?: string } | undefined;
 
@@ -457,7 +457,7 @@ export async function alternarTinta(fd: FormData) {
 export async function salvarPedidoFabrica(_: Estado, fd: FormData): Promise<Estado> {
   const u = await exigirAdmin();
   const data = txt(fd, "data");
-  const valor = paraCentavosMilhar(txt(fd, "valor"));
+  const valor = paraCentavos(txt(fd, "valor"));
   const d = new Date(data + "T12:00:00Z");
   if (!/^20\d{2}-\d{2}-\d{2}$/.test(data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data) return { erro: "Informe a data do pedido." };
   if (data > hoje()) return { erro: "A data do pedido não pode ser no futuro." };

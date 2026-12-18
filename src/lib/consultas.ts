@@ -18,7 +18,7 @@ export type FiltroStatus = "aberta" | "vencida" | "paga" | "cancelada" | "todas"
 
 export type ContaLista = Awaited<ReturnType<typeof listarContas>>[number];
 
-export async function listarContas(f: { status?: FiltroStatus; cliente?: string; de?: string; ate?: string } = {}) {
+export async function listarContas(f: { status?: FiltroStatus; cliente?: string; clienteId?: number; de?: string; ate?: string } = {}) {
   const conds: SQL[] = [];
   const status = f.status ?? "aberta";
   if (status === "vencida") {
@@ -30,6 +30,7 @@ export async function listarContas(f: { status?: FiltroStatus; cliente?: string;
     const termo = f.cliente.trim().replace(/[\\%_]/g, (c) => "\\" + c);
     conds.push(ilike(clientes.nome, `%${termo}%`));
   }
+  if (f.clienteId) conds.push(eq(contas.clienteId, f.clienteId));
   if (f.de) conds.push(gte(contas.vencimento, f.de));
   if (f.ate) conds.push(lte(contas.vencimento, f.ate));
 
@@ -39,6 +40,7 @@ export async function listarContas(f: { status?: FiltroStatus; cliente?: string;
       vencimento: contas.vencimento,
       totalCentavos: contas.totalCentavos,
       status: contas.status,
+      clienteId: contas.clienteId,
       clienteNome: clientes.nome,
     })
     .from(contas)
@@ -110,6 +112,21 @@ export async function detalheConta(id: number) {
     pagoCentavos,
     faltaCentavos: Math.max(0, c.conta.totalCentavos - pagoCentavos),
   };
+}
+
+export async function nomeCliente(id: number) {
+  const [c] = await db().select({ nome: clientes.nome }).from(clientes).where(eq(clientes.id, id)).limit(1);
+  return c?.nome ?? null;
+}
+
+/** O cliente tem outro pedido em aberto além deste? (decide para onde o "voltar" leva) */
+export async function temOutroAberto(clienteId: number, contaId: number) {
+  const [c] = await db()
+    .select({ id: contas.id })
+    .from(contas)
+    .where(and(eq(contas.clienteId, clienteId), eq(contas.status, "aberta"), ne(contas.id, contaId)))
+    .limit(1);
+  return !!c;
 }
 
 export async function listarPendencias() {
