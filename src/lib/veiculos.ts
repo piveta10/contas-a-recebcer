@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { db, jornadas, usuarios, veiculoGastos, veiculos } from "@/db";
 
 // Consultas do controle de veículos (motorista e admin)
@@ -117,4 +117,31 @@ export async function custoOperacional(de: string, ate: string) {
     .innerJoin(jornadas, eq(jornadas.id, veiculoGastos.jornadaId))
     .where(and(isNull(veiculoGastos.canceladoEm), isNotNull(jornadas.finalizadoEm), gte(jornadas.data, de), lte(jornadas.data, ate)));
   return Number(r?.n ?? 0);
+}
+
+/** Relatório de abastecimentos ou custos extras (todos os veículos). Só dias finalizados, para bater com o Lucro. */
+export async function listarGastos(tipo: "abastecimento" | "extra", f: { de?: string; ate?: string; busca?: string }) {
+  const conds: SQL[] = [eq(veiculoGastos.tipo, tipo), isNull(veiculoGastos.canceladoEm), isNotNull(jornadas.finalizadoEm)];
+  if (f.de) conds.push(gte(jornadas.data, f.de));
+  if (f.ate) conds.push(lte(jornadas.data, f.ate));
+  if (f.busca) conds.push(ilike(veiculoGastos.descricao, `%${f.busca.replace(/[\\%_]/g, (c) => "\\" + c)}%`));
+  return db()
+    .select({
+      id: veiculoGastos.id,
+      data: jornadas.data,
+      km: veiculoGastos.km,
+      litros: veiculoGastos.litros,
+      descricao: veiculoGastos.descricao,
+      valorCentavos: veiculoGastos.valorCentavos,
+      veiculoId: veiculos.id,
+      veiculo: veiculos.nome,
+      placa: veiculos.placa,
+      pessoa: usuarios.nome,
+    })
+    .from(veiculoGastos)
+    .innerJoin(jornadas, eq(jornadas.id, veiculoGastos.jornadaId))
+    .innerJoin(veiculos, eq(veiculos.id, jornadas.veiculoId))
+    .innerJoin(usuarios, eq(usuarios.id, jornadas.usuarioId))
+    .where(and(...conds))
+    .orderBy(desc(jornadas.data), desc(veiculoGastos.id));
 }

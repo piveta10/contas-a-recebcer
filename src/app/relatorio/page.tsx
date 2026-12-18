@@ -5,6 +5,7 @@ import { dataBR, hoje, itemTexto, reais, resumoItens, situacao } from "@/lib/for
 import { Topo } from "@/components/Topo";
 import { PdfBotoes } from "@/components/PdfBotoes";
 import { RelatorioFabrica } from "@/components/RelatorioFabrica";
+import { RelatorioCombustivel, RelatorioExtra } from "@/components/RelatorioVeiculos";
 
 export const dynamic = "force-dynamic";
 
@@ -16,23 +17,31 @@ const STATUS: { v: FiltroStatus; rotulo: string }[] = [
   { v: "todas", rotulo: "Todas" },
 ];
 
+/** Opções que só o admin vê */
+type SoAdmin = "fabrica" | "combustivel" | "extra";
+const SO_ADMIN: { v: SoAdmin; rotulo: string }[] = [
+  { v: "fabrica", rotulo: "Fábrica" },
+  { v: "combustivel", rotulo: "Combustível" },
+  { v: "extra", rotulo: "Custo extra" },
+];
+
 const dataValida = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined);
 
 export default async function Relatorio({
   searchParams,
 }: {
-  searchParams: Promise<{ cliente?: string; status?: string; de?: string; ate?: string }>;
+  searchParams: Promise<{ cliente?: string; status?: string; de?: string; ate?: string; busca?: string }>;
 }) {
   const u = await exigirUsuario();
   const sp = await searchParams;
-  const fabrica = u.papel === "admin" && sp.status === "fabrica"; // opção só do admin
+  const especial = u.papel === "admin" ? SO_ADMIN.find((s) => s.v === sp.status)?.v : undefined; // operador nunca chega aqui
   const status = (STATUS.find((s) => s.v === sp.status)?.v ?? "aberta") as FiltroStatus;
   const cliente = sp.cliente?.trim() ?? "";
   const de = dataValida(sp.de);
   const ate = dataValida(sp.ate);
   const h = hoje();
 
-  const qs = (st: FiltroStatus | "fabrica") => {
+  const qs = (st: FiltroStatus | SoAdmin) => {
     const p = new URLSearchParams();
     p.set("status", st);
     if (cliente) p.set("cliente", cliente);
@@ -40,8 +49,8 @@ export default async function Relatorio({
     if (ate) p.set("ate", ate);
     return `/relatorio?${p}`;
   };
-  const opcoes: { v: FiltroStatus | "fabrica"; rotulo: string }[] = u.papel === "admin" ? [...STATUS, { v: "fabrica", rotulo: "Fábrica" }] : STATUS;
-  const escolhida = fabrica ? "fabrica" : status;
+  const opcoes: { v: FiltroStatus | SoAdmin; rotulo: string }[] = u.papel === "admin" ? [...STATUS, ...SO_ADMIN] : STATUS;
+  const escolhida = especial ?? status;
   const chips = (
     <div className="chips" role="tablist" aria-label="Situação">
       {opcoes.map((s) => (
@@ -52,11 +61,13 @@ export default async function Relatorio({
     </div>
   );
 
-  if (fabrica) {
+  if (especial) {
     return (
       <main className="tela">
         <Topo titulo="Relatório" usuario={u} voltar="/" />
-        <RelatorioFabrica usuario={u} de={de} ate={ate} chips={chips} />
+        {especial === "fabrica" && <RelatorioFabrica usuario={u} de={de} ate={ate} chips={chips} />}
+        {especial === "combustivel" && <RelatorioCombustivel usuario={u} de={de} ate={ate} chips={chips} />}
+        {especial === "extra" && <RelatorioExtra usuario={u} de={de} ate={ate} busca={sp.busca?.trim().slice(0, 100) ?? ""} chips={chips} />}
       </main>
     );
   }
