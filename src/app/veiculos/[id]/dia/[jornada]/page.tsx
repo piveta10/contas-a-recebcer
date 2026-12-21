@@ -20,6 +20,7 @@ export default async function CorrigirDia({ params }: { params: Promise<{ id: st
       <CorrigirDiaForm
         id={j.id}
         aberta={!j.finalizadoEm}
+        pendente={!!j.finalizadoEm && j.kmFinal === null}
         kmInicial={kmBR(j.kmInicial)}
         kmFinal={j.kmFinal === null ? "" : kmBR(j.kmFinal)}
         gastos={j.gastos.map((g) => ({

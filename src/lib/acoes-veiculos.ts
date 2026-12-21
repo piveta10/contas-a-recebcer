@@ -1,13 +1,13 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lte } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, jornadas, veiculoGastos, veiculos } from "@/db";
 import type { Estado } from "./actions";
 import { exigirAdmin, exigirMotorista } from "./auth";
 import { hoje, kmBR, paraCentavos, paraKm, paraLitros } from "./format";
-import { detalheJornada, jornadaAberta } from "./veiculos";
+import { detalheJornada, jornadaAberta, ultimoKm } from "./veiculos";
 
 const txt = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const num = (fd: FormData, k: string) => Number(fd.get(k)) || 0;
@@ -30,8 +30,17 @@ export async function iniciarJornada(_: Estado, fd: FormData): Promise<Estado> {
   if (km === null) return { erro: "Coloque o km inicial." };
   const [v] = await db().select().from(veiculos).where(and(eq(veiculos.id, veiculoId), eq(veiculos.ativo, true))).limit(1);
   if (!v) return { erro: "Veículo não encontrado." };
+  const ultimo = await ultimoKm(veiculoId);
+  if (ultimo !== null && km < ultimo) return { erro: `Km errado: é menor que o último km do veículo (${kmBR(ultimo)}). Confira o painel.` };
   try {
-    await db().insert(jornadas).values({ veiculoId, usuarioId: u.id, data: hoje(), kmInicial: km });
+    // junto com o início: o dia "aguardando km" deste veículo recebe este km como final
+    await db().batch([
+      db()
+        .update(jornadas)
+        .set({ kmFinal: km })
+        .where(and(eq(jornadas.veiculoId, veiculoId), isNotNull(jornadas.finalizadoEm), isNull(jornadas.kmFinal), lte(jornadas.kmInicial, km))),
+      db().insert(jornadas).values({ veiculoId, usuarioId: u.id, data: hoje(), kmInicial: km }),
+    ]);
   } catch (e) {
     // o banco garante: um veículo por pessoa e uma pessoa por veículo
     if (!duplicado(e)) throw e;
@@ -128,6 +137,19 @@ export async function alternarVeiculo(fd: FormData) {
   redirect("/veiculos");
 }
 
+/** Admin encerra sem km o dia que o motorista esqueceu: o veículo fica livre e os gastos já entram no Lucro. */
+export async function encerrarSemKm(fd: FormData) {
+  const u = await exigirAdmin();
+  const j = await detalheJornada(num(fd, "id"));
+  if (!j) return;
+  await db()
+    .update(jornadas)
+    .set({ finalizadoEm: new Date(), finalizadoPor: u.id })
+    .where(and(eq(jornadas.id, j.id), isNull(jornadas.finalizadoEm)));
+  atualizarTelas();
+  redirect(`/veiculos/${j.veiculoId}?mes=${j.data.slice(0, 7)}`);
+}
+
 type GastoForm = { id: number; excluir?: boolean; km?: string; litros?: string; descricao?: string; valor?: string };
 
 /** Admin corrige km e gastos de um dia. Num dia em andamento, preencher o km final finaliza pelo motorista. */
@@ -139,7 +161,8 @@ export async function corrigirJornada(_: Estado, fd: FormData): Promise<Estado> 
   const finalTxt = txt(fd, "kmFinal");
   const kmFinal = finalTxt ? paraKm(finalTxt) : null;
   if (kmInicial === null) return { erro: "Confira o km inicial." };
-  if (finalTxt ? kmFinal === null : j.finalizadoEm) return { erro: "Confira o km final." };
+  // vazio só vale em dia aberto ou "aguardando km"
+  if (finalTxt ? kmFinal === null : j.finalizadoEm && j.kmFinal !== null) return { erro: "Confira o km final." };
   if (kmFinal !== null && kmFinal < kmInicial) return { erro: "Km errado: o km final é menor que o inicial." };
 
   let itens: GastoForm[];

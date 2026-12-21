@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS jornadas (
   iniciado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   finalizado_em  TIMESTAMPTZ,                          -- vazio = em andamento
   finalizado_por INTEGER REFERENCES usuarios(id),
-  CHECK ((finalizado_em IS NULL) = (km_final IS NULL))
+  CONSTRAINT jornadas_km_final_so_finalizado CHECK (km_final IS NULL OR finalizado_em IS NOT NULL)  -- finalizado sem km = "aguardando km"
 );
 CREATE INDEX IF NOT EXISTS jornadas_data ON jornadas (data);
 -- Um veículo só pode estar com uma pessoa, e uma pessoa só com um veículo, por vez

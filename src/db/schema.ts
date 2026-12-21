@@ -126,7 +126,7 @@ export const veiculos = pgTable("veiculos", {
   criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Cada dia de trabalho com um veículo. finalizadoEm vazio = em andamento. */
+/** Cada dia de trabalho com um veículo. finalizadoEm vazio = em andamento; finalizado sem kmFinal = "aguardando km". */
 export const jornadas = pgTable("jornadas", {
   id: serial("id").primaryKey(),
   veiculoId: integer("veiculo_id").notNull(),

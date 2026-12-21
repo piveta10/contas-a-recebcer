@@ -14,6 +14,17 @@ export async function listarVeiculos(incluirInativos = false) {
     .orderBy(asc(veiculos.nome), asc(veiculos.id));
 }
 
+/** Último km conhecido do veículo: km final do último dia, ou o inicial se ele está aberto ou aguardando km. */
+export async function ultimoKm(veiculoId: number) {
+  const [j] = await db()
+    .select({ ini: jornadas.kmInicial, fim: jornadas.kmFinal })
+    .from(jornadas)
+    .where(eq(jornadas.veiculoId, veiculoId))
+    .orderBy(desc(jornadas.id))
+    .limit(1);
+  return j ? (j.fim ?? j.ini) : null;
+}
+
 const gastosDe = (jornadaId: number) =>
   db()
     .select()
@@ -80,6 +91,8 @@ export async function resumoVeiculo(id: number, mes: string) {
       livres: Math.max(0, salto),
       /** começou com km menor que o fim do dia anterior: provável erro de digitação */
       kmEstranho: salto < 0,
+      /** encerrado pelo admin sem km: o próximo início preenche o km final */
+      aguardandoKm: !!l.j.finalizadoEm && l.j.kmFinal === null,
       combustivel: soma("abastecimento"),
       extra: soma("extra"),
     };

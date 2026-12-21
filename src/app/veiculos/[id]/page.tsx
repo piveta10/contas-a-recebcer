@@ -5,6 +5,7 @@ import { resumoVeiculo } from "@/lib/veiculos";
 import { dataBR, dataHoraBR, hoje, kmBR, MESES, reais, somarMes } from "@/lib/format";
 import { Topo } from "@/components/Topo";
 import { IcAvancar, IcVoltar } from "@/components/Icones";
+import { EncerrarSemKm } from "@/components/EncerrarSemKm";
 
 export const dynamic = "force-dynamic";
 
@@ -52,22 +53,37 @@ export default async function MesDoVeiculo({ params, searchParams }: { params: P
         {r.dias.length === 0 && <div className="vazio">Nenhum dia neste mês.</div>}
         {r.dias.map((d) => {
           const gasto = d.combustivel + d.extra;
+          if (!d.finalizadoEm)
+            return (
+              <div key={d.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10, background: "var(--verde-claro)", borderColor: "#abefc6" }}>
+                <Link href={`/veiculos/${id}/dia/${d.id}`} style={{ display: "flex", justifyContent: "space-between", gap: 8, color: "inherit", textDecoration: "none" }}>
+                  <div className="min0">
+                    <div className="nome">{dataBR(d.data, true)} · {d.pessoa}</div>
+                    <div className="sub" style={{ color: "var(--verde)", fontWeight: 600 }}>em andamento desde {dataHoraBR(d.iniciadoEm)} · km {kmBR(d.kmInicial)}</div>
+                    {d.livres > 0 && <span className="etiqueta parcial">+ {kmBR(d.livres)} km livres antes</span>}
+                  </div>
+                  <b style={{ whiteSpace: "nowrap" }}>{gasto ? reais(gasto) : "sem gasto"}</b>
+                </Link>
+                <EncerrarSemKm id={d.id} pessoa={d.pessoa} hrefFinalizar={`/veiculos/${id}/dia/${d.id}`} />
+              </div>
+            );
           return (
-            <Link key={d.id} href={`/veiculos/${id}/dia/${d.id}`} className="card item-conta" style={{ alignItems: "center", ...(d.finalizadoEm ? {} : { background: "var(--verde-claro)", borderColor: "#abefc6" }) }}>
+            <Link key={d.id} href={`/veiculos/${id}/dia/${d.id}`} className="card item-conta" style={{ alignItems: "center", ...(d.aguardandoKm ? { background: "var(--laranja-claro)", borderColor: "#fedf89" } : {}) }}>
               <div className="min0">
                 <div className="nome">{dataBR(d.data, true)} · {d.pessoa}</div>
-                <div className="sub">{d.finalizadoEm ? `${kmBR(d.kmInicial)} → ${kmBR(d.kmFinal ?? 0)}` : `em andamento desde ${dataHoraBR(d.iniciadoEm)} · km ${kmBR(d.kmInicial)}`}</div>
+                <div className="sub">{kmBR(d.kmInicial)} → {d.kmFinal === null ? "?" : kmBR(d.kmFinal)}</div>
                 {d.livres > 0 && <span className="etiqueta parcial">+ {kmBR(d.livres)} km livres antes</span>}
+                {d.aguardandoKm && <span className="etiqueta pendente">aguardando km</span>}
                 {d.kmEstranho && <span className="etiqueta exclusao">confira: km menor que o dia anterior</span>}
               </div>
               <div className="dir">
-                {d.finalizadoEm ? <div className="valor">{kmBR(d.rodado)} km</div> : <span className="btn peq verde">Finalizar</span>}
+                <div className="valor">{d.aguardandoKm ? "— km" : `${kmBR(d.rodado)} km`}</div>
                 <div className="sub">{gasto ? reais(gasto) : "sem gasto"}</div>
               </div>
             </Link>
           );
         })}
-        {r.dias.length > 0 && <p className="dica" style={{ textAlign: "center" }}>Toque num dia para corrigir. Os custos entram no Lucro quando o dia é finalizado.</p>}
+        {r.dias.length > 0 && <p className="dica" style={{ textAlign: "center" }}>Toque num dia para corrigir. Os custos entram no Lucro quando o dia é finalizado ou encerrado.</p>}
       </div>
     </main>
   );
