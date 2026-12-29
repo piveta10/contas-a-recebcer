@@ -152,3 +152,17 @@ export const veiculoGastos = pgTable("veiculo_gastos", {
   canceladoPor: integer("cancelado_por"),
   canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
 });
+
+/** Gastos lançados pelo admin, fora dos veículos. Entram no custo operacional pela data do pagamento. */
+export const gastos = pgTable("gastos", {
+  id: serial("id").primaryKey(),
+  tipo: text("tipo").$type<"salario" | "outro">().notNull(),
+  descricao: text("descricao"),
+  data: date("data", { mode: "string" }).notNull(),
+  valorCentavos: integer("valor_centavos").notNull(),
+  criadoPor: integer("criado_por").notNull(),
+  criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  /** excluir nunca apaga: o gasto excluído fica com estes campos preenchidos */
+  canceladoPor: integer("cancelado_por"),
+  canceladoEm: timestamp("cancelado_em", { withTimezone: true }),
+});

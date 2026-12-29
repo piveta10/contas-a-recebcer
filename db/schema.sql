@@ -146,6 +146,21 @@ CREATE TABLE IF NOT EXISTS veiculo_gastos (
 );
 CREATE INDEX IF NOT EXISTS veiculo_gastos_jornada ON veiculo_gastos (jornada_id);
 
+-- Gastos lançados pelo admin (salário do motorista e outros). Entram no custo operacional.
+CREATE TABLE IF NOT EXISTS gastos (
+  id             SERIAL PRIMARY KEY,
+  tipo           TEXT NOT NULL CHECK (tipo IN ('salario','outro')),
+  descricao      TEXT,                                 -- só "outro"
+  data           DATE NOT NULL,                        -- data do pagamento
+  valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+  criado_por     INTEGER NOT NULL REFERENCES usuarios(id),
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  cancelado_por  INTEGER REFERENCES usuarios(id),      -- excluir nunca apaga: só preenche estes 2 campos
+  cancelado_em   TIMESTAMPTZ,
+  CHECK (tipo = 'salario' OR descricao IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS gastos_data ON gastos (data);
+
 -- Usuario inicial: login "admin", senha "admin".
 -- No primeiro acesso o app obriga a trocar a senha.
 INSERT INTO usuarios (nome, login, senha_hash, papel, trocar_senha)

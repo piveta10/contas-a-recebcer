@@ -19,6 +19,10 @@ export function paraCentavos(txt: string): number | null {
 export const COMISSAO_PCT = 5;
 export const comissaoDe = (valorCentavos: number) => Math.round((valorCentavos * COMISSAO_PCT) / 100);
 
+/** Nome do gasto na tela: "Salário do motorista" ou o que o admin escreveu */
+export const nomeGasto = (g: { tipo: "salario" | "outro"; descricao: string | null }) =>
+  g.tipo === "salario" ? "Salário do motorista" : g.descricao ?? "Outro gasto";
+
 export const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
 /** "2026-12" + 1 -> "2027-01" */

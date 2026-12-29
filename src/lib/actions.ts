@@ -9,6 +9,7 @@ import {
   clientes,
   contaItens,
   contas,
+  gastos,
   pagamentos,
   pedidosFabrica,
   solicitacoes,
@@ -481,6 +482,38 @@ export async function excluirPedidoFabrica(fd: FormData) {
     .update(pedidosFabrica)
     .set({ canceladoPor: u.id, canceladoEm: new Date() })
     .where(and(eq(pedidosFabrica.id, num(fd, "id")), isNull(pedidosFabrica.canceladoEm)));
+  atualizarTelas();
+}
+
+// ---------------------------------------------------------------- gastos (admin)
+
+/** Salário do motorista ou outro gasto. Entra direto no custo operacional, pela data do pagamento. */
+export async function salvarGasto(_: Estado, fd: FormData): Promise<Estado> {
+  const u = await exigirAdmin();
+  const tipo = txt(fd, "tipo");
+  const descricao = txt(fd, "descricao");
+  const data = txt(fd, "data");
+  const valor = paraCentavos(txt(fd, "valor"));
+  const d = new Date(data + "T12:00:00Z");
+  if (tipo !== "salario" && tipo !== "outro") return { erro: "Escolha o que foi o gasto." };
+  if (tipo === "outro" && !descricao) return { erro: "Escreva o que foi o gasto." };
+  if (descricao.length > 100) return { erro: "Descrição muito longa (até 100 letras)." };
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(data) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== data) return { erro: "Informe a data do pagamento." };
+  if (data > hoje()) return { erro: "A data do pagamento não pode ser no futuro." };
+  if (!valor) return { erro: "Informe o valor do gasto." };
+  if (valor > 2_000_000_000) return { erro: "Valor alto demais. Confira os números." };
+  await db().insert(gastos).values({ tipo, descricao: tipo === "outro" ? descricao : null, data, valorCentavos: valor, criadoPor: u.id });
+  atualizarTelas();
+  redirect(`/gastos?mes=${data.slice(0, 7)}`);
+}
+
+/** Excluir não apaga: marca como cancelado e sai das somas e do lucro. */
+export async function excluirGasto(fd: FormData) {
+  const u = await exigirAdmin();
+  await db()
+    .update(gastos)
+    .set({ canceladoPor: u.id, canceladoEm: new Date() })
+    .where(and(eq(gastos.id, num(fd, "id")), isNull(gastos.canceladoEm)));
   atualizarTelas();
 }
 

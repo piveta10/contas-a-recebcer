@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, lte, ne, sql, type SQL } from "drizzle-orm";
-import { db, contas, contaItens, clientes, pagamentos, pedidosFabrica, solicitacoes, tintas, usuarios } from "@/db";
+import { db, contas, contaItens, clientes, gastos, pagamentos, pedidosFabrica, solicitacoes, tintas, usuarios } from "@/db";
 import { hoje } from "./format";
 import { custoOperacional } from "./veiculos";
 
@@ -270,8 +270,13 @@ export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
     porTinta.set(l.codigo, t);
   }
   // comissão dos pedidos da fábrica: conta pela data do pedido, nas duas bases
-  // custo operacional (veículos): gastos dos dias finalizados, pela data do dia
-  const [{ comissao }, operacional] = await Promise.all([listarPedidosFabrica({ de, ate }), custoOperacional(de, ate)]);
+  // custo operacional: veículos (dias finalizados, pela data do dia) + gastos lançados (pela data do pagamento)
+  const [{ comissao }, veiculos, { salario, outros }] = await Promise.all([
+    listarPedidosFabrica({ de, ate }),
+    custoOperacional(de, ate),
+    listarGastosLoja({ de, ate }),
+  ]);
+  const operacional = veiculos + salario + outros;
   vendas = Math.round(vendas);
   custo = Math.round(custo);
   return {
@@ -280,6 +285,8 @@ export async function calcularLucro(base: BaseLucro, de: string, ate: string) {
     custo,
     comissao,
     operacional,
+    /** partes do custo operacional */
+    partes: { veiculos, salario, outros },
     lucro: vendas - custo - comissao - operacional,
     semCustoValor: Math.round(semCustoValor),
     semCustoItens,
@@ -305,4 +312,19 @@ export async function listarPedidosFabrica(f: { de?: string; ate?: string; antes
     valor: lista.reduce((s, p) => s + p.valorCentavos, 0),
     comissao: lista.reduce((s, p) => s + p.comissaoCentavos, 0),
   };
+}
+
+/** Gastos lançados pelo admin e não excluídos, por data do pagamento, com os totais (só admin). */
+export async function listarGastosLoja(f: { de?: string; ate?: string; antesDe?: string }) {
+  const conds: SQL[] = [isNull(gastos.canceladoEm)];
+  if (f.de) conds.push(gte(gastos.data, f.de));
+  if (f.ate) conds.push(lte(gastos.data, f.ate));
+  if (f.antesDe) conds.push(lt(gastos.data, f.antesDe));
+  const lista = await db()
+    .select()
+    .from(gastos)
+    .where(and(...conds))
+    .orderBy(desc(gastos.data), desc(gastos.id));
+  const soma = (tipo: "salario" | "outro") => lista.reduce((s, g) => s + (g.tipo === tipo ? g.valorCentavos : 0), 0);
+  return { lista, salario: soma("salario"), outros: soma("outro") };
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { sair } from "@/lib/actions";
 import {
-  IcCarro, IcCasa, IcCifrao, IcChave, IcDoc, IcDownload, IcFabrica, IcLista, IcMenu, IcPessoa, IcPessoas, IcSair, IcVolante,
+  IcCarro, IcCarteira, IcCasa, IcCifrao, IcChave, IcDoc, IcDownload, IcFabrica, IcLista, IcMenu, IcPessoa, IcPessoas, IcSair, IcVolante,
 } from "./Icones";
 
 export function MenuLateral({ nome, admin }: { nome: string; admin: boolean }) {
@@ -32,6 +32,7 @@ export function MenuLateral({ nome, admin }: { nome: string; admin: boolean }) {
                 <Link href="/fabrica" onClick={fechar}><IcFabrica size={20} />Pedidos da fábrica</Link>
                 <Link href="/motorista" onClick={fechar}><IcVolante size={20} />Dirigir</Link>
                 <Link href="/veiculos" onClick={fechar}><IcCarro size={20} />Veículos</Link>
+                <Link href="/gastos" onClick={fechar}><IcCarteira size={20} />Lançar gasto</Link>
                 <Link href="/lucro" onClick={fechar}><IcCifrao size={20} />Lucro</Link>
                 <Link href="/tintas" onClick={fechar}><IcLista size={20} />Tintas (valor e custo)</Link>
                 <Link href="/usuarios" onClick={fechar}><IcPessoas size={20} />Usuários</Link>

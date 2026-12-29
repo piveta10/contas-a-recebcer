@@ -31,6 +31,11 @@ export default async function Lucro({
 
   const r = await calcularLucro(base, de, ate);
   const margem = r.vendas > 0 ? r.lucro / r.vendas : 0;
+  const partes = ([
+    ["Veículos", r.partes.veiculos],
+    ["Salário do motorista", r.partes.salario],
+    ["Outros gastos", r.partes.outros],
+  ] as [string, number][]).filter(([, valor]) => valor > 0);
   const rotuloPeriodo =
     periodo === "hoje" ? `Hoje, ${dataBR(h)}`
     : periodo === "mes" ? `${MESES[Number(h.slice(5, 7)) - 1]}/${h.slice(0, 4)}`
@@ -70,6 +75,9 @@ export default async function Lucro({
           <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: "#d4d4d8" }}>Custo</span><b>− {reais(r.custo)}</b></div>
           <div style={{ display: "flex", justifyContent: "space-between", color: "#fde68a" }}><span>Comissão do vendedor</span><b>− {reais(r.comissao)}</b></div>
           <div style={{ display: "flex", justifyContent: "space-between", color: "#fde68a" }}><span>Custo operacional</span><b>− {reais(r.operacional)}</b></div>
+          {partes.map(([nome, valor]) => (
+            <div key={nome} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#d4d4d8", paddingLeft: 14 }}><span>{nome}</span><span>{reais(valor)}</span></div>
+          ))}
           <div style={{ height: 1, background: "#3f3f46" }} />
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <span style={{ color: "#86efac" }}>Lucro</span>
@@ -114,6 +122,7 @@ export default async function Lucro({
             ["", "Lucro das tintas", "", reais(r.vendas - r.custo)],
             ["", "Comissão do vendedor", "", `- ${reais(r.comissao)}`],
             ["", "Custo operacional", "", `- ${reais(r.operacional)}`],
+            ...partes.map(([nome, valor]) => ["", `   ${nome}: ${reais(valor)}`, "", ""]),
             ["", "LUCRO TOTAL", "", reais(r.lucro)],
           ]}
           emitidoPor={u.nome}
